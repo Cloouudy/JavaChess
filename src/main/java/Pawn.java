@@ -1,11 +1,10 @@
-
-
 import javafx.scene.image.Image;
 
 public class Pawn extends Piece {
 
     private final Image image;
 
+    // konstruktor + nacteni obrazku
     public Pawn(boolean isWhite) {
         super(isWhite);
         String imagePath = isWhite
@@ -19,21 +18,22 @@ public class Pawn extends Piece {
         return image;
     }
 
+    // kontrola validniho tahu
     @Override
     public boolean isValidMove(int startRow, int startCol, int targetRow, int targetCol, Piece[][] board) {
-        // Bílá jde nahoru (-1 v matici), Černá jde dolů (+1 v matici)
+        // bila jde nahoru (-1), cerna dolu (+1)
         int direction = isWhite() ? -1 : 1;
-        int startRank = isWhite() ? 6 : 1; // Výchozí řádek pro pěšce (řádek 6 pro bílé, řádek 1 pro černé)
+        int startRank = isWhite() ? 6 : 1; // startovni radek (6 pro bileho, 1 pro cerneho)
 
         int dRow = targetRow - startRow;
         int dCol = targetCol - startCol;
 
-        // 1. Pohyb o 1 pole dopředu na prázdné políčko
+        // pohyb o 1 pole dopredu na prazdne policko
         if (dCol == 0 && dRow == direction && board[targetRow][targetCol] == null) {
             return true;
         }
 
-        // 2. První pohyb o 2 pole dopředu (musí být na startovním řádku a obě políčka volná)
+        // prvni pohyb o 2 pole dopredu (ze startovniho radku, obe pole volna)
         if (dCol == 0 && startRow == startRank && dRow == 2 * direction) {
             int middleRow = startRow + direction;
             if (board[middleRow][targetCol] == null && board[targetRow][targetCol] == null) {
@@ -41,14 +41,14 @@ public class Pawn extends Piece {
             }
         }
 
-        // 3. Braní figurky úhlopříčně o 1 pole
+        // brani sikmo o 1 pole
         if (Math.abs(dCol) == 1 && dRow == direction && board[targetRow][targetCol] != null) {
-            // Musí to být soupeřova figurka
+            // musi to byt souper
             if (board[targetRow][targetCol].isWhite() != isWhite()) {
                 return true;
             }
         }
 
-        return false; // Jakýkoliv jiný pohyb je neplatný
+        return false; // jinak neplatny tah
     }
 }

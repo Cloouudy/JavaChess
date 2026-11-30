@@ -19,6 +19,7 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.scene.layout.HBox;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -31,6 +32,8 @@ public class GameController {
 
     // Prvky napojene z GameView.fxml (Scene Builder) podle fx:id
     @FXML private StackPane boardContainer;
+    @FXML private HBox topPlayerBox;
+    @FXML private HBox bottomPlayerBox;
     @FXML private Label statusLabel;
     @FXML private Button resignButton;
     @FXML private ListView<String> moveHistoryList;
@@ -143,23 +146,31 @@ public class GameController {
 
 
     // Dynamicky prepocet velikosti sachovnice podle velikosti okna
+// Dynamicky prepocet velikosti sachovnice podle okna
     private void resizeBoard() {
-        closePromotionMenu(); // kdyz se zmeni okno, zavreme pripadne menu promeny
-        // Math.min vybere mensi rozmer okna, aby sachovnice zustala vzdy ctverec
-        double available = Math.min(boardContainer.getWidth(), boardContainer.getHeight()) - 30;
+        closePromotionMenu();
+        double available = Math.min(boardContainer.getWidth() - 40, boardContainer.getHeight() - 8);
         if (available <= 100) return;
 
         currentTileSize = (available - (BORDER_SIZE * 2)) / BOARD_SIZE;
 
-        // Prepocet velikosti okrajovych popisku
+        // Zarovnani horniho a dolniho panelu hrace na stejnou sirku jako ma sachovnice
+        double exactBoardWidth = (currentTileSize * BOARD_SIZE) + (BORDER_SIZE * 2);
+        if (topPlayerBox != null) {
+            topPlayerBox.setPrefWidth(exactBoardWidth);
+            topPlayerBox.setMaxWidth(exactBoardWidth);
+        }
+        if (bottomPlayerBox != null) {
+            bottomPlayerBox.setPrefWidth(exactBoardWidth);
+            bottomPlayerBox.setMaxWidth(exactBoardWidth);
+        }
+
         for (Label l : colLabels) l.setPrefWidth(currentTileSize);
         for (Label l : rowLabels) l.setPrefHeight(currentTileSize);
 
-        // Prepocet velikosti vsech 64 policek a obrazku figurek uvnitr
         for (int r = 0; r < BOARD_SIZE; r++) {
             for (int c = 0; c < BOARD_SIZE; c++) {
                 squarePanes[r][c].setPrefSize(currentTileSize, currentTileSize);
-                // instanceof ImageView iv overi, ze jde o obrazek, a rovnou ho ulozi do promenne iv
                 if (!squarePanes[r][c].getChildren().isEmpty()
                         && squarePanes[r][c].getChildren().get(0) instanceof ImageView iv) {
                     iv.setFitWidth(currentTileSize * 0.85);

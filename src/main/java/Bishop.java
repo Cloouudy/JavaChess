@@ -23,28 +23,28 @@ public class Bishop extends Piece {
         int dRow = Math.abs(targetRow - startRow);
         int dCol = Math.abs(targetCol - startCol);
 
-        // A bishop can only move diagonally (equal row and col difference) and cannot stay in place
+        // bishop muze jen diagonalne
         if (dRow != dCol || dRow == 0) {
             return false;
         }
 
-        // Determine step direction (-1 or +1) along rows and columns
+        // urceni smeru
         int rowDirection = Integer.compare(targetRow, startRow);
         int colDirection = Integer.compare(targetCol, startCol);
 
-        // Check if the diagonal path is clear (no pieces in between)
+        // kontrola jestli cesta je volna
         int currentRow = startRow + rowDirection;
         int currentCol = startCol + colDirection;
 
         while (currentRow != targetRow && currentCol != targetCol) {
             if (board[currentRow][currentCol] != null) {
-                return false; // Path is blocked by another piece
+                return false; // cesta je blokovana
             }
             currentRow += rowDirection;
             currentCol += colDirection;
         }
 
-        // Target square must be empty or contain an opponent's piece
+        // target policko musi byt prazdne nebo tam musi byt nepratel
         Piece targetPiece = board[targetRow][targetCol];
         return targetPiece == null || targetPiece.isWhite() != isWhite();
     }

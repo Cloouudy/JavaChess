@@ -1,10 +1,10 @@
-
 import javafx.scene.image.Image;
 
 public class Knight extends Piece {
 
     private final Image image;
 
+    // konstruktor + nacteni obrazku
     public Knight(boolean isWhite) {
         super(isWhite);
         String imagePath = isWhite
@@ -18,19 +18,20 @@ public class Knight extends Piece {
         return image;
     }
 
+    // kontrola validniho tahu
     @Override
     public boolean isValidMove(int startRow, int startCol, int targetRow, int targetCol, Piece[][] board) {
         int dRow = Math.abs(targetRow - startRow);
         int dCol = Math.abs(targetCol - startCol);
 
-        // Jezdec skáče do "L": (2 pole jedním směrem a 1 pole druhým)
+        // skok do L (2 pole jednim smerem a 1 pole druhym)
         boolean isLMove = (dRow == 2 && dCol == 1) || (dRow == 1 && dCol == 2);
 
         if (!isLMove) {
             return false;
         }
 
-        // Cílové políčko musí být buď prázdné, nebo na něm musí stát soupeřova figurka
+        // cilove policko musi byt prazdne nebo na nem musi byt souper
         Piece targetPiece = board[targetRow][targetCol];
         return targetPiece == null || targetPiece.isWhite() != isWhite();
     }

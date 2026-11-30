@@ -1,11 +1,10 @@
-
-
 import javafx.scene.image.Image;
 
 public class Rook extends Piece {
 
     private final Image image;
 
+    // konstruktor + nacteni obrazku
     public Rook(boolean isWhite) {
         super(isWhite);
         String imagePath = isWhite
@@ -19,6 +18,7 @@ public class Rook extends Piece {
         return image;
     }
 
+    // kontrola validniho tahu
     @Override
     public boolean isValidMove(int startRow, int startCol, int targetRow, int targetCol, Piece[][] board) {
         // vez bud ve stejnem radku nebo ve stejnem sloupci
@@ -26,23 +26,23 @@ public class Rook extends Piece {
             return false;
         }
 
-        // Určení směru pohybu (-1, 0, nebo 1)
+        // urceni smeru pohybu (-1, 0 nebo 1)
         int rowStep = Integer.compare(targetRow, startRow);
         int colStep = Integer.compare(targetCol, startCol);
 
-        // Kontrola, zda na cestě mezi startem a cílem nestojí jiná figurka
+        // kontrola volne cesty k cili
         int currentRow = startRow + rowStep;
         int currentCol = startCol + colStep;
 
         while (currentRow != targetRow || currentCol != targetCol) {
             if (board[currentRow][currentCol] != null) {
-                return false; // Cesta je zablokovaná
+                return false; // cesta je zablokovana
             }
             currentRow += rowStep;
             currentCol += colStep;
         }
 
-        // Cílové políčko musí být prázdné nebo na něm stojí soupeřova figurka
+        // cilove policko musi byt prazdne nebo na nem musi byt souper
         Piece targetPiece = board[targetRow][targetCol];
         return targetPiece == null || targetPiece.isWhite() != isWhite();
     }

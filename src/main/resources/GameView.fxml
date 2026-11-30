@@ -3,33 +3,59 @@
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
 <?import javafx.scene.text.*?>
 
-<HBox prefHeight="720.0" prefWidth="1063.0" style="-fx-background-color: #302e2b;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="GameController">
+<HBox prefHeight="960.0" prefWidth="1150.0" style="-fx-background-color: #302e2b;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="GameController">
+    <VBox alignment="CENTER" prefHeight="720.0" prefWidth="741.0" HBox.hgrow="ALWAYS">
+        <children>
+            <!-- Horni panel: Cerny hrac -->
+            <HBox fx:id="topPlayerBox" alignment="CENTER_LEFT" prefHeight="56.0" spacing="12.0">
+                <padding>
+                    <Insets bottom="12.0" top="10.0" />
+                </padding>
+                <children>
+                    <Circle fill="BLACK" radius="20.0" stroke="#66635f" strokeType="INSIDE" strokeWidth="1.5" />
+                    <Label text="Černý" textFill="BLACK">
+                        <font>
+                            <Font name="System Bold" size="17.0" />
+                        </font>
+                    </Label>
+                </children>
+            </HBox>
 
-    <!-- LEVÁ ČÁST: Container pro šachovnici -->
-    <StackPane fx:id="boardContainer" maxHeight="1000.0" maxWidth="1000.0" minHeight="350.0" minWidth="350.0" style="-fx-padding: 20;" HBox.hgrow="ALWAYS" />
+            <!-- Leva cast: Container pro sachovnici -->
+            <StackPane fx:id="boardContainer" maxHeight="1000.0" maxWidth="1000.0" minHeight="350.0" minWidth="350.0" prefHeight="600.0" prefWidth="741.0" style="-fx-padding: 0 20 0 20; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.65), 22, 0.0, 0, 6);" VBox.vgrow="ALWAYS" />
 
-    <!-- PRAVÁ ČÁST: Boční panel s hráči, tahy -->
-    <VBox maxHeight="-Infinity" prefHeight="700.0" prefWidth="320.0" spacing="15.0" style="-fx-background-color: #262421;">
+            <!-- Spodni panel: Bily hrac -->
+            <HBox fx:id="bottomPlayerBox" alignment="CENTER_LEFT" prefHeight="56.0" spacing="12.0">
+                <padding>
+                    <Insets bottom="10.0" top="12.0" />
+                </padding>
+                <children>
+                    <Circle fill="WHITE" radius="20.0" stroke="#bababa" strokeType="INSIDE" strokeWidth="1.5" />
+                    <Label text="Bílý" textFill="WHITE">
+                        <font>
+                            <Font name="System Bold" size="17.0" />
+                        </font>
+                    </Label>
+                </children>
+            </HBox>
+        </children>
+    </VBox>
+
+    <!-- Prava cast: Bocni panel s hraci, tahy -->
+    <VBox maxHeight="1.7976931348623157E308" prefHeight="726.0" prefWidth="320.0" spacing="15.0" style="-fx-background-color: #262421;">
         <padding>
             <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
         </padding>
-
-        <Label fx:id="blackPlayerLabel" text="Černý hráč" textFill="#bababa">
-            <font><Font name="System Bold" size="16.0" /></font>
-        </Label>
 
         <Label fx:id="statusLabel" text="Na tahu: Bílý" textFill="#81b64c">
             <font><Font name="System Bold" size="15.0" /></font>
         </Label>
 
-        <!-- Seznam tahů -->
+        <!-- Seznam tahu -->
         <ListView fx:id="moveHistoryList" prefHeight="498.0" prefWidth="280.0" style="-fx-control-inner-background: #302e2b; -fx-background-color: #302e2b;" VBox.vgrow="ALWAYS" />
-
-        <Label fx:id="whitePlayerLabel" text="Bílý hráč" textFill="WHITE">
-            <font><Font name="System Bold" size="16.0" /></font>
-        </Label>
 
         <HBox spacing="10.0">
             <Button fx:id="resignButton" maxWidth="Infinity" onAction="#onResignClick" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Vzdát se (Bílý)" HBox.hgrow="ALWAYS" />
