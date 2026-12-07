@@ -1,3 +1,5 @@
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
@@ -5,28 +7,23 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import javafx.scene.layout.HBox;
+import javafx.util.Duration;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class GameController {
 
@@ -37,6 +34,9 @@ public class GameController {
     @FXML private Label statusLabel;
     @FXML private Button resignButton;
     @FXML private ListView<String> moveHistoryList;
+
+    @FXML private Label blackTimerLabel;
+    @FXML private Label whiteTimerLabel;
 
     // Zakladni rozmery desky (sirka okraje se souradnicemi a pocet policek 8x8)
     private static final int BORDER_SIZE = 28;
@@ -77,6 +77,16 @@ public class GameController {
     private final List<String> sanMoves = new ArrayList<>();
     private String gameResult = "*";
 
+    // Casomira a online rezim
+    private int whiteTimeSeconds;
+    private int blackTimeSeconds;
+    private boolean hasTimeLimit = false;
+    private Timeline chessClock;
+
+    private boolean isOnline = false;
+    private boolean isLocalPlayerWhite = true;
+    private NetworkManager networkManager;
+
 
     // Spusti se automaticky hned po nacteni GameView.fxml
     @FXML
@@ -91,8 +101,158 @@ public class GameController {
         boardContainer.widthProperty().addListener((obs, oldVal, newVal) -> resizeBoard());
         boardContainer.heightProperty().addListener((obs, oldVal, newVal) -> resizeBoard());
 
+        // Vychozi skryti casomir (zobrazi se v initGame, pokud je zvolen casovy limit)
+        if (blackTimerLabel != null && whiteTimerLabel != null) {
+            blackTimerLabel.setVisible(false);
+            blackTimerLabel.setManaged(false);
+            whiteTimerLabel.setVisible(false);
+            whiteTimerLabel.setManaged(false);
+        }
+
         refreshBoard();
         updateGameStatus();
+    }
+
+    // Inicializace hry podle nastaveni z MainMenu
+    public void initGame(int timeSeconds, boolean isOnline, boolean isLocalPlayerWhite, NetworkManager networkManager) {
+        this.isOnline = isOnline;
+        this.isLocalPlayerWhite = isLocalPlayerWhite;
+        this.networkManager = networkManager;
+
+        if (timeSeconds > 0) {
+            this.hasTimeLimit = true;
+            this.whiteTimeSeconds = timeSeconds;
+            this.blackTimeSeconds = timeSeconds;
+            blackTimerLabel.setVisible(true);
+            blackTimerLabel.setManaged(true);
+            whiteTimerLabel.setVisible(true);
+            whiteTimerLabel.setManaged(true);
+            updateTimerLabels();
+            startChessClock();
+        } else {
+            this.hasTimeLimit = false;
+            blackTimerLabel.setVisible(false);
+            blackTimerLabel.setManaged(false);
+            whiteTimerLabel.setVisible(false);
+            whiteTimerLabel.setManaged(false);
+        }
+
+        if (isOnline && networkManager != null) {
+            // Pripojeni posluchace pro prichozi tahy ze site
+            networkManager.setOnMessageReceived(this::handleNetworkMessage);
+            resignButton.setText("Vzdát se");
+            updateGameStatus();
+        }
+        if (isOnline && networkManager != null) {
+            // Pripojeni posluchacu pro prichozi tahy a odpojeni soupere
+            networkManager.setOnMessageReceived(this::handleNetworkMessage);
+            networkManager.setOnDisconnected(this::handleOpponentDisconnected);
+            resignButton.setText("Vzdát se");
+            updateGameStatus();
+        }
+
+    }
+
+    // Zpracovani zprav prichazejicich ze site od soupere
+    private void handleNetworkMessage(String message) {
+        if (message.startsWith("MOVE ")) {
+            String[] parts = message.split(" ");
+            int startRow = Integer.parseInt(parts[1]);
+            int startCol = Integer.parseInt(parts[2]);
+            int targetRow = Integer.parseInt(parts[3]);
+            int targetCol = Integer.parseInt(parts[4]);
+            String promotion = parts.length > 5 ? parts[5] : null;
+
+            // Provedeme souperuv tah na desce (false = neposilat znovu po siti)
+            playMove(startRow, startCol, targetRow, targetCol, promotion, false);
+        } else if (message.equals("RESIGN")) {
+            gameOver = true;
+            if (chessClock != null) chessClock.stop();
+            gameResult = isLocalPlayerWhite ? "1-0" : "0-1";
+            statusLabel.setText("Soupeř se vzdal! Vyhrál jsi.");
+            resignButton.setDisable(true);
+        } else if (message.equals("LEAVE")) {
+            handleOpponentDisconnected();;
+        }
+    }
+
+    // Ukonci hru, pokud souper zavrel aplikaci nebo odesel do menu
+    private void handleOpponentDisconnected() {
+        if (gameOver) return;
+        gameOver = true;
+        if (chessClock != null) chessClock.stop();
+        closePromotionMenu();
+        gameResult = isLocalPlayerWhite ? "1-0" : "0-1";
+        statusLabel.setText("Soupeř opustil hru! Vyhrál jsi.");
+        resignButton.setDisable(true);
+    }
+
+    // Spusteni vterinoveho odpoctu casu
+    private void startChessClock() {
+        if (chessClock != null) {
+            chessClock.stop();
+        }
+        chessClock = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            if (gameOver) {
+                chessClock.stop();
+                return;
+            }
+
+            if (isOnMove) {
+                whiteTimeSeconds--;
+                if (whiteTimeSeconds <= 0) {
+                    whiteTimeSeconds = 0;
+                    updateTimerLabels();
+                    handleTimeOut(true);
+                    return;
+                }
+            } else {
+                blackTimeSeconds--;
+                if (blackTimeSeconds <= 0) {
+                    blackTimeSeconds = 0;
+                    updateTimerLabels();
+                    handleTimeOut(false);
+                    return;
+                }
+            }
+            updateTimerLabels();
+        }));
+        chessClock.setCycleCount(Timeline.INDEFINITE);
+        chessClock.play();
+    }
+
+    // Aktualizace textu a zvyrazneni aktivnich hodin
+    private void updateTimerLabels() {
+        whiteTimerLabel.setText(formatTime(whiteTimeSeconds));
+        blackTimerLabel.setText(formatTime(blackTimeSeconds));
+
+        if (isOnMove) {
+            whiteTimerLabel.setStyle("-fx-background-color: #81b64c; -fx-background-radius: 6; -fx-padding: 6 14 6 14;");
+            whiteTimerLabel.setTextFill(Color.WHITE);
+            blackTimerLabel.setStyle("-fx-background-color: #262421; -fx-background-radius: 6; -fx-padding: 6 14 6 14;");
+            blackTimerLabel.setTextFill(Color.web("#bababa"));
+        } else {
+            blackTimerLabel.setStyle("-fx-background-color: #81b64c; -fx-background-radius: 6; -fx-padding: 6 14 6 14;");
+            blackTimerLabel.setTextFill(Color.WHITE);
+            whiteTimerLabel.setStyle("-fx-background-color: #262421; -fx-background-radius: 6; -fx-padding: 6 14 6 14;");
+            whiteTimerLabel.setTextFill(Color.web("#bababa"));
+        }
+    }
+
+    // Prevod sekund na format MM:SS
+    private String formatTime(int totalSeconds) {
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    // Konec hry pri vyprseni casu
+    private void handleTimeOut(boolean whiteRanOut) {
+        gameOver = true;
+        if (chessClock != null) chessClock.stop();
+        gameResult = whiteRanOut ? "0-1" : "1-0";
+        statusLabel.setText(whiteRanOut ? "Čas vypršel! Vyhrál Černý." : "Čas vypršel! Vyhrál Bílý.");
+        resignButton.setDisable(true);
     }
 
 
@@ -146,7 +306,6 @@ public class GameController {
 
 
     // Dynamicky prepocet velikosti sachovnice podle velikosti okna
-// Dynamicky prepocet velikosti sachovnice podle okna
     private void resizeBoard() {
         closePromotionMenu();
         double available = Math.min(boardContainer.getWidth() - 40, boardContainer.getHeight() - 8);
@@ -183,17 +342,36 @@ public class GameController {
 
     // Tlacitko vzdat se -> ukonci hru a vyhodnoti viteze
     @FXML
-    private void onResignClick() throws Exception {
-        System.out.println("Resign");
-        resign = true;
+    private void onResignClick() {
+        if (gameOver) return;
+        if (chessClock != null) chessClock.stop();
 
-        updateGameStatus();
+        if (isOnline) {
+            gameOver = true;
+            gameResult = isLocalPlayerWhite ? "0-1" : "1-0";
+            statusLabel.setText("Vzdal ses! Vyhrál soupeř.");
+            resignButton.setDisable(true);
+            if (networkManager != null) {
+                networkManager.sendMessage("RESIGN");
+            }
+        } else {
+            resign = true;
+            updateGameStatus();
+        }
     }
 
 
-    // Tlacitko zpet do hlavniho menu -> nacte MainMenu.fxml a prepne scenu v okne
+    // Tlacitko zpet do hlavniho menu -> zastavi cas, zavre sit a nacte MainMenu.fxml
     @FXML
     private void onBackToMenuClick() throws Exception {
+        if (chessClock != null) chessClock.stop();
+        if (networkManager != null) {
+            if (isOnline && !gameOver) {
+            networkManager.sendMessage("LEAVE");
+            }
+            networkManager.close();
+        }
+
         Parent root = FXMLLoader.load(getClass().getResource("/MainMenu.fxml"));
         Stage stage = (Stage) boardContainer.getScene().getWindow();
         stage.setScene(new Scene(root));
@@ -249,6 +427,9 @@ public class GameController {
         // Kdyz uz skoncila hra nebo je otevrena nabidka promeny pesce, klikani ignorujeme
         if (gameOver || promotionOverlay != null) return;
 
+        // V online rezimu muze klikat jen hrac, ktery je prave na tahu
+        if (isOnline && isOnMove != isLocalPlayerWhite) return;
+
         Piece clickedPiece = boardState[row][col];
         // Kliknuti na vlastni figurku -> vybereme ji, nebo odznacime pokud uz vybrana byla
         if (clickedPiece != null && clickedPiece.isWhite() == isOnMove) {
@@ -271,7 +452,7 @@ public class GameController {
             if (movingPiece instanceof Pawn && row == (movingPiece.isWhite() ? 0 : 7)) {
                 showPromotionMenu(selectedRow, selectedCol, row, col, movingPiece.isWhite());
             } else {
-                playMove(selectedRow, selectedCol, row, col, null);
+                playMove(selectedRow, selectedCol, row, col, null, true);
             }
         } else {
             // Tah neni povoleny -> zrusime vyber
@@ -307,8 +488,8 @@ public class GameController {
         captureHighlights = new boolean[BOARD_SIZE][BOARD_SIZE];
     }
 
-    // Provede tah, upravi stav desky, prepne hrace a zapise tah do historie
-    private void playMove(int startRow, int startCol, int targetRow, int targetCol, String promotion) {
+    // Provede tah, upravi stav desky, prepne hrace a pripadne odesle tah po siti
+    private void playMove(int startRow, int startCol, int targetRow, int targetCol, String promotion, boolean sendOverNetwork) {
         Piece movingPiece = boardState[startRow][startCol];
         Piece capturedPiece = boardState[targetRow][targetCol];
         boolean enPassantCapture = isEnPassantMove(startRow, startCol, targetRow, targetCol);
@@ -366,6 +547,10 @@ public class GameController {
         refreshBoard();
         updateGameStatus();
 
+        if (hasTimeLimit) {
+            updateTimerLabels();
+        }
+
         // Pridani znaku sachu (+) nebo matu (#) a zapis do praveho panelu
         if (gameOver && isInCheck(isOnMove)) {
             moveNotation += "#";
@@ -373,6 +558,13 @@ public class GameController {
             moveNotation += "+";
         }
         recordMoveInHistory(moveNotation);
+
+        // Odeslani tahu souperi v online rezimu
+        if (isOnline && sendOverNetwork && networkManager != null) {
+            String msg = "MOVE " + startRow + " " + startCol + " " + targetRow + " " + targetCol
+                    + (promotion != null ? " " + promotion : "");
+            networkManager.sendMessage(msg);
+        }
     }
 
     // Prevede souradnice tahu do standardni sachove notace (napr. e4, Nf3, O-O)
@@ -467,7 +659,7 @@ public class GameController {
             optionTile.setOnMouseClicked(e -> {
                 e.consume(); // zabrani tomu, aby kliknuti proslo na pruhlednou vrstvu pod tim a zrusilo vyber
                 closePromotionMenu();
-                playMove(startRow, startCol, targetRow, targetCol, choice);
+                playMove(startRow, startCol, targetRow, targetCol, choice, true);
             });
 
             menuBox.getChildren().add(optionTile);
@@ -516,6 +708,8 @@ public class GameController {
         // Hrac na tahu nema zadny legalni tah -> bud je to sachmat, nebo pat
         if (!hasLegalMove) {
             gameOver = true;
+            if (chessClock != null) chessClock.stop();
+            resignButton.setDisable(true);
             if (inCheck) {
                 gameResult = isOnMove ? "0-1" : "1-0";
                 statusLabel.setText("Šachmat! Vyhrává " + (isOnMove ? "Černý" : "Bílý"));
@@ -529,14 +723,18 @@ public class GameController {
         // Kontrola, jestli na desce zbyva dost figurek na to dat mat
         if (isInsufficientMaterial()) {
             gameOver = true;
+            if (chessClock != null) chessClock.stop();
+            resignButton.setDisable(true);
             gameResult = "1/2-1/2";
             statusLabel.setText("Remíza - Nedostatek materiálu");
             return;
         }
 
-        // Kontrola, jestli nekdo nekliknul na tlacitko Vzdat se
+        // Kontrola, jestli nekdo nekliknul na tlacitko Vzdat se v offline rezimu
         if (resign) {
             gameOver = true;
+            if (chessClock != null) chessClock.stop();
+            resignButton.setDisable(true);
             gameResult = isOnMove ? "0-1" : "1-0";
             if (isOnMove) {
                 statusLabel.setText("Černý vyhrál - bílý rezignoval");
@@ -548,8 +746,15 @@ public class GameController {
 
         // Hra pokracuje -> aktualizujeme text kdo je na tahu a popisek tlacitka
         gameOver = false;
-        statusLabel.setText(inCheck ? "ŠACH! Na tahu: " + sideToMove : "Na tahu: " + sideToMove);
-        resignButton.setText("Vzdát se? (" + sideToMove + ")");
+        if (isOnline) {
+            boolean myTurn = (isOnMove == isLocalPlayerWhite);
+            String turnText = myTurn ? "Tvůj tah (" + sideToMove + ")" : "Tah soupeře (" + sideToMove + ")";
+            statusLabel.setText(inCheck ? "ŠACH! " + turnText : turnText);
+            resignButton.setText("Vzdát se");
+        } else {
+            statusLabel.setText(inCheck ? "ŠACH! Na tahu: " + sideToMove : "Na tahu: " + sideToMove);
+            resignButton.setText("Vzdát se? (" + sideToMove + ")");
+        }
     }
 
     // Zjisti, jestli nastala automaticka remiza kvuli nedostatku figurek (napr. jen kralove)

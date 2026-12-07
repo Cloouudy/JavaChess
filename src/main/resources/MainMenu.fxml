@@ -1,35 +1,82 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.effect.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.*?>
-<StackPane prefHeight="900.0" prefWidth="900.0" style="-fx-background-color: #170404; -fx-background-image: url('mainMenuBackground.png'); -fx-background-size: contain; -fx-background-position: center bottom; -fx-background-repeat: no-repeat;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainMenuController">
-    <!-- Středová karta menu posunutá nad šachovnici -->
-    <VBox alignment="CENTER" maxHeight="360.0" maxWidth="380.0" spacing="16.0" style="-fx-background-color: rgba(24, 12, 12, 0.78); -fx-background-radius: 16; -fx-border-color: rgba(255, 255, 255, 0.14); -fx-border-radius: 16; -fx-border-width: 1.5;">
-        <StackPane.margin>
-            <Insets bottom="140.0" />
-        </StackPane.margin>
-        <padding>
-            <Insets bottom="32.0" left="36.0" right="36.0" top="28.0" />
-        </padding>
-        <effect>
-            <DropShadow color="rgba(0, 0, 0, 0.7)" radius="26.0" spread="0.1" />
-        </effect>
-        <VBox alignment="CENTER" spacing="4.0">
-            <Label style="-fx-font-size: 30px; -fx-font-weight: bold; -fx-text-fill: white;" text="JAVA CHESS">
-                <font>
-                    <Font size="36.0" />
-                </font></Label>
+
+<StackPane prefHeight="720.0" prefWidth="1063.0" style="-fx-background-color: #302e2b;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainMenuController">
+    <children>
+        <!-- Hlavni karta menu -->
+        <VBox alignment="CENTER" maxWidth="440.0" spacing="22.0" style="-fx-background-color: #262421; -fx-background-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 20, 0, 0, 6);">
+            <padding>
+                <Insets bottom="32.0" left="32.0" right="32.0" top="32.0" />
+            </padding>
+            <children>
+                <Label text="JAVA CHESS" textFill="WHITE">
+                    <font>
+                        <Font name="System Bold" size="30.0" />
+                    </font>
+                </Label>
+
+                <!-- Sekce: Vyber casu -->
+                <VBox alignment="CENTER" spacing="10.0">
+                    <children>
+                        <Label text="Časový limit na hráče" textFill="#bababa">
+                            <font>
+                                <Font name="System Bold" size="14.0" />
+                            </font>
+                        </Label>
+                        <HBox alignment="CENTER" spacing="8.0">
+                            <fx:define>
+                                <ToggleGroup fx:id="timeToggleGroup" />
+                            </fx:define>
+                            <children>
+                                <ToggleButton fx:id="noTimeBtn" selected="true" style="-fx-cursor: hand; -fx-font-weight: bold;" text="Bez času" toggleGroup="$timeToggleGroup" userData="0" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="1 min" toggleGroup="$timeToggleGroup" userData="60" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="3 min" toggleGroup="$timeToggleGroup" userData="180" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="5 min" toggleGroup="$timeToggleGroup" userData="300" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="10 min" toggleGroup="$timeToggleGroup" userData="600" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <Separator opacity="0.2" />
+
+                <!-- Hlavni tlacitka rezimu -->
+                <VBox spacing="12.0">
+                    <children>
+                        <Button maxWidth="Infinity" onAction="#onPlayOfflineClick" prefHeight="46.0" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;" text="Lokální hra (Offline)" />
+                        <Button maxWidth="Infinity" onAction="#onToggleOnlinePanelClick" prefHeight="46.0" style="-fx-background-color: #454341; -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;" text="Online hra (Multiplayer)" />
+                    </children>
+                </VBox>
+
+                <!-- Rozbalovaci panel pro Online hru -->
+                <VBox fx:id="onlinePanel" managed="false" spacing="12.0" style="-fx-background-color: #302e2b; -fx-background-radius: 8;" visible="false">
+                    <padding>
+                        <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
+                    </padding>
+                    <children>
+                        <Button fx:id="hostButton" maxWidth="Infinity" onAction="#onHostGameClick" prefHeight="38.0" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Vytvořit hru (Host - Bílý)" />
+
+                        <HBox spacing="8.0">
+                            <children>
+                                <TextField fx:id="ipTextField" promptText="IP adresa hosta (např. 127.0.0.1)" style="-fx-background-color: #262421; -fx-text-fill: white; -fx-prompt-text-fill: #888888;" HBox.hgrow="ALWAYS" />
+                                <Button fx:id="joinButton" onAction="#onJoinGameClick" style="-fx-background-color: #454341; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Připojit" />
+                            </children>
+                        </HBox>
+
+                        <Button fx:id="cancelNetworkButton" managed="false" maxWidth="Infinity" onAction="#onCancelNetworkClick" prefHeight="34.0" style="-fx-background-color: #b33430; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Zrušit" visible="false" />
+
+                        <Label fx:id="networkStatusLabel" text="" textFill="#81b64c" wrapText="true">
+                            <font>
+                                <Font name="System Bold" size="13.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+            </children>
         </VBox>
-        <Region prefHeight="6.0" />
-        <!-- Tlačítko Hrát -->
-        <Button fx:id="gameBtn" maxWidth="260.0" onAction="#onLocalGameClick" style="-fx-background-color: #81b64c; -fx-background-radius: 10; -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; -fx-padding: 13 24 13 24; -fx-cursor: hand;" text="Hrát">
-            <effect>
-                <DropShadow color="rgba(0, 0, 0, 0.4)" offsetY="3.0" radius="6.0" />
-            </effect>
-        </Button>
-        <!-- Tlačítko Ukončit hru -->
-        <Button fx:id="exitBtn" maxWidth="260.0" onAction="#onExitClick" style="-fx-background-color: rgba(58, 42, 42, 0.9); -fx-background-radius: 10; -fx-border-color: rgba(255,255,255,0.12); -fx-border-radius: 10; -fx-text-fill: #ece0e0; -fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 11 24 11 24; -fx-cursor: hand;" text="Ukončit hru" />
-    </VBox>
+    </children>
 </StackPane>
