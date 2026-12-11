@@ -36,13 +36,13 @@ public class NetworkManager {
         this.onError = onError;
     }
 
-    // Spusteni serveru (Host = Bily)
+    // spusteni serveru
     public void startHost(int port) {
         manuallyClosed = false;
         Thread thread = new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(port);
-                socket = serverSocket.accept(); // Ceka na pripojeni soupere
+                socket = serverSocket.accept(); // ceka na pripojeni soupere
                 setupStreams();
                 if (onConnected != null) {
                     Platform.runLater(onConnected);
@@ -58,13 +58,13 @@ public class NetworkManager {
         thread.start();
     }
 
-    // Pripojeni k serveru (Klient = Cerny)
+    // pripojeni k serveru
     public void connectToHost(String ip, int port) {
         manuallyClosed = false;
         Thread thread = new Thread(() -> {
             try {
                 socket = new Socket();
-                socket.connect(new InetSocketAddress(ip, port), 4000); // Max 4s cekani na odpoved
+                socket.connect(new InetSocketAddress(ip, port), 4000); // 4s cekani na odpoved
                 setupStreams();
                 if (onConnected != null) {
                     Platform.runLater(onConnected);
@@ -85,7 +85,7 @@ public class NetworkManager {
         in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
     }
 
-    // Nekonecna smycka na pozadi pro prijem zprav
+    // nekonecna smycka na pozadi pro prijem zprav
     private void listenForMessages() {
         try {
             String line;
@@ -104,14 +104,14 @@ public class NetworkManager {
         }
     }
 
-    // Odeslani tahu nebo prikazu
+    // odeslani tahu nebo prikazu
     public void sendMessage(String message) {
         if (out != null) {
             out.println(message);
         }
     }
 
-    // Bezpecne uzavreni spojeni
+    // bezpecne uzavreni spojeni
     public void close() {
         manuallyClosed = true;
         try {

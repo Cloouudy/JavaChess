@@ -5,12 +5,9 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="f5102f51-dd69-4548-8bfb-3910288c97e8" name="Changes" comment="commit">
-      <change afterPath="$PROJECT_DIR$/src/main/java/NetworkManager.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/GameController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/GameController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/MainMenuController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/MainMenuController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/GameView.fxml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/GameView.fxml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/MainMenu.fxml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/MainMenu.fxml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/TODO.txt" beforeDir="false" afterPath="$PROJECT_DIR$/TODO.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/NetworkManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/NetworkManager.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -34,12 +31,71 @@
     &quot;assignee&quot;: &quot;Cloouudy&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings">{
-  &quot;selectedUrlAndAccountId&quot;: {
-    &quot;url&quot;: &quot;https://github.com/Cloouudy/JavaChess.git&quot;,
-    &quot;accountId&quot;: &quot;a7b9e4e2-12d6-4b36-bd98-f942b9e21b8b&quot;
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/Cloouudy/JavaChess.git",
+    "accountId": "1a13102b-203d-4476-884c-92a9b38ddfbe"
   }
-}</component>
+}]]></component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="2.063534713948811" />
+      <entry key="MS500" value="5.161347351380793" />
+      <entry key="S2" value="12.082363332955207" />
+      <entry key="S5" value="17.84800504258468" />
+      <entry key="S10" value="22.090263593867146" />
+      <entry key="S30" value="26.75629045876151" />
+      <entry key="S60" value="29.122620315456096" />
+      <entry key="M2" value="34.984546985640236" />
+      <entry key="M5" value="48.47887487470817" />
+      <entry key="M10" value="58.39616882326589" />
+      <entry key="M15" value="64.2767546282015" />
+      <entry key="M30" value="75.51666353271933" />
+      <entry key="H1" value="86.16339497023313" />
+      <entry key="H2" value="93.89186988699625" />
+      <entry key="H4" value="98.60151830737391" />
+      <entry key="D1" value="103.04781233317253" />
+      <entry key="W1" value="103.86262418350577" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.9773985117707313" />
+      <entry key="MS500" value="5.088122011174108" />
+      <entry key="S2" value="12.050048353110668" />
+      <entry key="S5" value="17.829704822065146" />
+      <entry key="S10" value="22.078596027066883" />
+      <entry key="S30" value="26.751397666280855" />
+      <entry key="S60" value="29.119915821169965" />
+      <entry key="M2" value="34.98284931326372" />
+      <entry key="M5" value="48.47784878650689" />
+      <entry key="M10" value="58.39547710661227" />
+      <entry key="M15" value="64.27616332354009" />
+      <entry key="M30" value="75.51618493884972" />
+      <entry key="H1" value="86.16305224492976" />
+      <entry key="H2" value="93.89165868404375" />
+      <entry key="H4" value="98.6014002790331" />
+      <entry key="D1" value="103.04779068181084" />
+      <entry key="W1" value="103.86262103830411" />
+    </decayedShown>
+  </component>
   <component name="ProjectColorInfo">{
   &quot;customColor&quot;: &quot;&quot;,
   &quot;associatedIndex&quot;: 6
@@ -62,6 +118,11 @@
     "git-widget-placeholder": "multiplayer",
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "C:/Users/Gaming/Desktop/javashii/JavaChess/src/main/resources",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
     "settings.editor.selected.configurable": "preferences.editor"
   }
 }]]></component>
@@ -82,6 +143,13 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-20b81b3600b3-intellij.indexing.shared.core-IU-263.8311.190" />
+      </set>
+    </attachedChunks>
   </component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
@@ -149,6 +217,9 @@
     </task>
     <option name="localTasksCounter" value="8" />
     <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="fixed maven" />
