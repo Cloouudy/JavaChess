@@ -1,0 +1,10 @@
+
+========[ TO DO ]============
+*                           *
+Tema sachovnice/figurek (skiny)
+doladit pripojeni a otoceni sachovnice cerny dole kdyz cerny
+zvukove efekty
+lepsi vfx matu
+nejaka testovaci hra a nastaveni vlastni pozice
+*                           *
+======

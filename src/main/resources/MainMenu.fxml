@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<StackPane prefHeight="720.0" prefWidth="1063.0" style="-fx-background-color: #302e2b;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainMenuController">
+    <children>
+        <!-- Hlavni karta menu -->
+        <VBox alignment="CENTER" maxWidth="440.0" spacing="22.0" style="-fx-background-color: #262421; -fx-background-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 20, 0, 0, 6);">
+            <padding>
+                <Insets bottom="32.0" left="32.0" right="32.0" top="32.0" />
+            </padding>
+            <children>
+                <Label text="JAVA CHESS" textFill="WHITE">
+                    <font>
+                        <Font name="System Bold" size="30.0" />
+                    </font>
+                </Label>
+
+                <!-- Sekce: Vyber casu -->
+                <VBox alignment="CENTER" spacing="10.0">
+                    <children>
+                        <Label text="Časový limit na hráče" textFill="#bababa">
+                            <font>
+                                <Font name="System Bold" size="14.0" />
+                            </font>
+                        </Label>
+                        <HBox alignment="CENTER" spacing="8.0">
+                            <fx:define>
+                                <ToggleGroup fx:id="timeToggleGroup" />
+                            </fx:define>
+                            <children>
+                                <ToggleButton fx:id="noTimeBtn" selected="true" style="-fx-cursor: hand; -fx-font-weight: bold;" text="Bez času" toggleGroup="$timeToggleGroup" userData="0" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="1 min" toggleGroup="$timeToggleGroup" userData="60" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="3 min" toggleGroup="$timeToggleGroup" userData="180" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="5 min" toggleGroup="$timeToggleGroup" userData="300" />
+                                <ToggleButton style="-fx-cursor: hand; -fx-font-weight: bold;" text="10 min" toggleGroup="$timeToggleGroup" userData="600" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <Separator opacity="0.2" />
+
+                <!-- Hlavni tlacitka rezimu -->
+                <VBox spacing="12.0">
+                    <children>
+                        <Button maxWidth="Infinity" onAction="#onPlayOfflineClick" prefHeight="46.0" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;" text="Lokální hra (Offline)" />
+                        <Button maxWidth="Infinity" onAction="#onToggleOnlinePanelClick" prefHeight="46.0" style="-fx-background-color: #454341; -fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;" text="Online hra (Multiplayer)" />
+                    </children>
+                </VBox>
+
+
+
+                <!-- Rozbalovaci panel pro Online hru -->
+                <VBox fx:id="onlinePanel" managed="false" spacing="12.0" style="-fx-background-color: #302e2b; -fx-background-radius: 8;" visible="false">
+                    <padding>
+                        <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
+                    </padding>
+                    <children>
+                        <Button fx:id="hostButton" maxWidth="Infinity" onAction="#onHostGameClick" prefHeight="38.0" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Vytvořit hru (Host - Bílý)" />
+
+                        <HBox spacing="8.0">
+                            <children>
+                                <TextField fx:id="ipTextField" promptText="IP adresa hosta (např. 127.0.0.1)" style="-fx-background-color: #262421; -fx-text-fill: white; -fx-prompt-text-fill: #888888;" HBox.hgrow="ALWAYS" />
+                                <Button fx:id="joinButton" onAction="#onJoinGameClick" style="-fx-background-color: #454341; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Připojit" />
+                            </children>
+                        </HBox>
+
+                        <Button fx:id="cancelNetworkButton" managed="false" maxWidth="Infinity" onAction="#onCancelNetworkClick" prefHeight="34.0" style="-fx-background-color: #b33430; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Zrušit" visible="false" />
+
+                        <Label fx:id="networkStatusLabel" text="" textFill="#81b64c" wrapText="true">
+                            <font>
+                                <Font name="System Bold" size="13.0" />
+                            </font>
+                        </Label>
+                    </children>
+                </VBox>
+
+                <VBox alignment="CENTER" spacing="10.0" style="-fx-background-color: #262421; -fx-background-radius: 10; -fx-padding: 14;">
+                    <children>
+                        <Label text="Vzhled hry" textFill="#e0e0e0">
+                            <font>
+                                <Font name="System Bold" size="14.0" />
+                            </font>
+                        </Label>
+                        <HBox alignment="CENTER" spacing="12.0">
+                            <children>
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Barva desky:" textFill="#bababa" />
+                                        <ComboBox fx:id="boardThemeCombo" prefWidth="170.0" />
+                                    </children>
+                                </VBox>
+                                <VBox spacing="4.0">
+                                    <children>
+                                        <Label text="Sada figurek:" textFill="#bababa" />
+                                        <ComboBox fx:id="pieceSetCombo" prefWidth="170.0" />
+                                    </children>
+                                </VBox>
+                                <GridPane fx:id="themePreviewGrid" alignment="CENTER" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+
+            </children>
+        </VBox>
+    </children>
+</StackPane>

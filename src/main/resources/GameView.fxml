@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<?import javafx.scene.text.*?>
+
+<HBox prefHeight="960.0" prefWidth="1150.0" style="-fx-background-color: #595959;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="GameController">
+    <VBox alignment="CENTER" prefHeight="720.0" prefWidth="741.0" HBox.hgrow="ALWAYS">
+        <children>
+            <!-- Horni panel: Cerny hrac + casomira -->
+            <HBox fx:id="topPlayerBox" alignment="CENTER_LEFT" prefHeight="56.0" spacing="12.0">
+                <padding>
+                    <Insets bottom="12.0" top="10.0" />
+                </padding>
+                <children>
+                    <Circle fill="BLACK" radius="20.0" stroke="#66635f" strokeType="INSIDE" strokeWidth="1.5" />
+                    <Label text="Černý" textFill="BLACK">
+                        <font>
+                            <Font name="System Bold" size="17.0" />
+                        </font>
+                    </Label>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label fx:id="blackTimerLabel" style="-fx-background-color: #262421; -fx-background-radius: 6; -fx-padding: 6 14 6 14;" text="10:00" textFill="#bababa">
+                        <font>
+                            <Font name="Monospaced Bold" size="18.0" />
+                        </font>
+                    </Label>
+                </children>
+            </HBox>
+
+            <!-- Leva cast: Container pro sachovnici -->
+            <StackPane fx:id="boardContainer" maxHeight="1000.0" maxWidth="1000.0" minHeight="350.0" minWidth="350.0" prefHeight="600.0" prefWidth="741.0" style="-fx-padding: 0 20 0 20; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.65), 22, 0.0, 0, 6);" VBox.vgrow="ALWAYS" />
+
+            <!-- Spodni panel: Bily hrac + casomira -->
+            <HBox fx:id="bottomPlayerBox" alignment="CENTER_LEFT" prefHeight="56.0" spacing="12.0">
+                <padding>
+                    <Insets bottom="10.0" top="12.0" />
+                </padding>
+                <children>
+                    <Circle fill="WHITE" radius="20.0" stroke="#bababa" strokeType="INSIDE" strokeWidth="1.5" />
+                    <Label text="Bílý" textFill="WHITE">
+                        <font>
+                            <Font name="System Bold" size="17.0" />
+                        </font>
+                    </Label>
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label fx:id="whiteTimerLabel" style="-fx-background-color: #262421; -fx-background-radius: 6; -fx-padding: 6 14 6 14;" text="10:00" textFill="WHITE">
+                        <font>
+                            <Font name="Monospaced Bold" size="18.0" />
+                        </font>
+                    </Label>
+                </children>
+            </HBox>
+        </children>
+    </VBox>
+
+    <!-- Prava cast: Bocni panel s hraci, tahy -->
+    <VBox maxHeight="1.7976931348623157E308" prefHeight="726.0" prefWidth="320.0" spacing="15.0" style="-fx-background-color: #262421;">
+        <padding>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+        </padding>
+        <HBox alignment="CENTER_LEFT" maxWidth="Infinity" spacing="10.0">
+            <children>
+
+                <Label fx:id="statusLabel" text="Na tahu: Bílý" textFill="#81b64c">
+                    <font>
+                        <Font name="System Bold" size="15.0" />
+                    </font>
+                </Label>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="soundToggleButton" focusTraversable="false" onAction="#onToggleSoundClick" prefHeight="36.0" prefWidth="36.0" style="-fx-background-color: #262421; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 5;" />
+            </children>
+        </HBox>
+
+        <!-- Seznam tahu -->
+        <ListView fx:id="moveHistoryList" prefHeight="498.0" prefWidth="280.0" style="-fx-control-inner-background: #302e2b; -fx-background-color: #302e2b;" VBox.vgrow="ALWAYS" />
+        <HBox alignment="CENTER" spacing="6.0">
+            <children>
+                <Button fx:id="firstMoveBtn" maxWidth="Infinity" onAction="#onFirstMoveClick" style="-fx-background-color: #302e2b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="|&lt;" HBox.hgrow="ALWAYS" />
+                <Button fx:id="prevMoveBtn" maxWidth="Infinity" onAction="#onPrevMoveClick" style="-fx-background-color: #302e2b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="&lt;" HBox.hgrow="ALWAYS" />
+                <Button fx:id="nextMoveBtn" maxWidth="Infinity" onAction="#onNextMoveClick" style="-fx-background-color: #302e2b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="&gt;" HBox.hgrow="ALWAYS" />
+                <Button fx:id="lastMoveBtn" maxWidth="Infinity" onAction="#onLastMoveClick" style="-fx-background-color: #302e2b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="&gt;|" HBox.hgrow="ALWAYS" />
+            </children>
+        </HBox>
+        <HBox spacing="10.0">
+            <Button fx:id="resignButton" maxWidth="Infinity" onAction="#onResignClick" style="-fx-background-color: #81b64c; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Vzdát se (Bílý)" HBox.hgrow="ALWAYS" />
+            <Button maxWidth="Infinity" onAction="#onBackToMenuClick" style="-fx-background-color: #454341; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Menu" HBox.hgrow="ALWAYS" />
+        </HBox>
+    </VBox>
+</HBox>
