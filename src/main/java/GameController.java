@@ -88,6 +88,9 @@ public class GameController {
             new javafx.scene.image.Image(getClass().getResourceAsStream("/soundOFF.png"));
     private ImageView soundIconView;
 
+    // Cache obrazku figurek pro aktualni partii (zabranuje opakovanemu nacitani pri kazdem kliknuti)
+    private final Map<String, javafx.scene.image.Image> pieceImageCache = new HashMap<>();
+
     // Ikony vysledku partie (L = bily kral, D = cerny kral)
     private final javafx.scene.image.Image winIcon =
             new javafx.scene.image.Image(getClass().getResourceAsStream("/icons/winIcon.png"));
@@ -224,6 +227,7 @@ public class GameController {
         this.isOnline = isOnline;
         this.isLocalPlayerWhite = isLocalPlayerWhite;
         this.networkManager = networkManager;
+        pieceImageCache.clear();
         clearCheckmateVfx();
         updateBoardFlipState();
         refreshBoard();
@@ -1762,7 +1766,7 @@ public class GameController {
         }
     }
 
-    // Nacte obrazek figurky podle aktivniho skinu v ThemeManageru (se zalohou na piece.getImage())
+    // Nacte obrazek figurky podle aktivniho skinu v ThemeManageru (se zalohou na piece.getImage()) a ulozi do cache
     private javafx.scene.image.Image getPieceImage(Piece piece) {
         if (piece == null) return null;
         String pieceName = switch (piece) {
@@ -1774,13 +1778,21 @@ public class GameController {
             case King ignored -> "king";
             default -> null;
         };
-        if (pieceName != null) {
-            javafx.scene.image.Image themedImage = ThemeManager.loadPieceImage(piece.isWhite(), pieceName);
-            if (themedImage != null) {
-                return themedImage;
-            }
+        if (pieceName == null) {
+            return piece.getImage();
         }
-        return piece.getImage();
+
+        String cacheKey = (piece.isWhite() ? "w_" : "b_") + pieceName;
+        if (pieceImageCache.containsKey(cacheKey)) {
+            return pieceImageCache.get(cacheKey);
+        }
+
+        javafx.scene.image.Image img = ThemeManager.loadPieceImage(piece.isWhite(), pieceName);
+        if (img == null) {
+            img = piece.getImage();
+        }
+        pieceImageCache.put(cacheKey, img);
+        return img;
     }
 
     // Vytvori popisek souradnice (A-H nebo 1-8) pro tmavy okraj desky
