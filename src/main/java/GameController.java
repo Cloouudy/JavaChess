@@ -5,6 +5,7 @@ import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
@@ -24,6 +25,8 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -31,6 +34,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
@@ -42,7 +46,7 @@ import java.util.Random;
 
 public class GameController {
 
-    // Prvky napojene z GameView.fxml (Scene Builder) podle fx:id
+    // prvky napojene z GameView.fxml podle fx:id
     @FXML private StackPane boardContainer;
     @FXML private HBox topPlayerBox;
     @FXML private HBox bottomPlayerBox;
@@ -59,39 +63,43 @@ public class GameController {
     @FXML private Button nextMoveBtn;
     @FXML private Button lastMoveBtn;
 
-    // Zakladni rozmery desky (sirka okraje se souradnicemi a pocet policek 8x8)
-    private static final int BORDER_SIZE = 28;
+    // rozmery desky (prepocitavaji se dynamicky pri resize)
     private static final int BOARD_SIZE = 8;
+    private double currentBorderSize = 28;
     private double currentTileSize = 75;
 
+    // grafika, overlay vrstvy a zvuk
     private GridPane grid;
-    private Pane promotionOverlay; // pruhledna vrstva pres desku pri promene pesce
-    private Pane vfxOverlay; // pruhledna efektova vrstva pres desku (napr. mat)
+    private Pane promotionOverlay; // overlay pres desku pri promene pesce
+    private Pane vfxOverlay; // overlay na efekty (napr. mat)
     private ParallelTransition checkmateAnimation;
     private final Random vfxRandom = new Random();
     private final SoundManager soundManager = new SoundManager();
-    private final List<Label> colLabels = new ArrayList<>(); // seznam popisku A-H pro zmenu velikosti
-    private final List<Label> rowLabels = new ArrayList<>(); // seznam popisku 8-1 pro zmenu velikosti
+
+    // popisky souradnic a rohy pro hromadny resize
+    private final List<Pane> cornerPanes = new ArrayList<>();
+    private final List<Label> colLabels = new ArrayList<>();
+    private final List<Label> rowLabels = new ArrayList<>();
     private final List<Label> topColLabels = new ArrayList<>();
     private final List<Label> bottomColLabels = new ArrayList<>();
     private final List<Label> leftRowLabels = new ArrayList<>();
     private final List<Label> rightRowLabels = new ArrayList<>();
 
-    // Obrazek tecky pro vykresleni moznych tahu (nacteny jednou pri startu)
+    // obrazek tecky pro mozne tahy
     private final javafx.scene.image.Image moveDotImage =
             new javafx.scene.image.Image(getClass().getResourceAsStream("/moveDot.png"));
 
-    // Ikony zvuku
+    // ikony zvuku
     private final javafx.scene.image.Image soundOnImage =
             new javafx.scene.image.Image(getClass().getResourceAsStream("/soundON.png"));
     private final javafx.scene.image.Image soundOffImage =
             new javafx.scene.image.Image(getClass().getResourceAsStream("/soundOFF.png"));
     private ImageView soundIconView;
 
-    // Cache obrazku figurek pro aktualni partii (zabranuje opakovanemu nacitani pri kazdem kliknuti)
+    // cache obrazku figurek at se nenacitaji porad dokola
     private final Map<String, javafx.scene.image.Image> pieceImageCache = new HashMap<>();
 
-    // Ikony vysledku partie (L = bily kral, D = cerny kral)
+    // ikony vysledku partie (L = bily kral, D = cerny kral)
     private final javafx.scene.image.Image winIcon =
             new javafx.scene.image.Image(getClass().getResourceAsStream("/icons/winIcon.png"));
     private final javafx.scene.image.Image mateIconL =
@@ -110,37 +118,37 @@ public class GameController {
     private javafx.scene.image.Image whiteKingEndIcon = null;
     private javafx.scene.image.Image blackKingEndIcon = null;
 
-
-    // Stav hry a pamet sachovnice
+    // stav hry a data sachovnice
     private boolean isOnMove = true; // true = hraje bily, false = hraje cerny
-    private boolean boardFlipped = false; // true = cerny dole (u lokalni hry dle tahu, u online hry dle barvy hrace)
+    private boolean boardFlipped = false; // true = cerny dole
     private boolean gameOver;
     private boolean resign = false;
-    private final Piece[][] boardState = new Piece[BOARD_SIZE][BOARD_SIZE]; // logicka data (kde jaka figurka stoji)
-    private final StackPane[][] squarePanes = new StackPane[BOARD_SIZE][BOARD_SIZE]; // graficka policka na obrazovce
-    private boolean[][] legalHighlights = new boolean[BOARD_SIZE][BOARD_SIZE]; // mapa povolenych tahu (true = tecka)
-    private boolean[][] captureHighlights = new boolean[BOARD_SIZE][BOARD_SIZE]; // mapa brani (true = vetsi krouzek)
-    private int selectedRow = -1; // -1 znamena, ze neni vybrana zadna figurka
+
+    private final Piece[][] boardState = new Piece[BOARD_SIZE][BOARD_SIZE]; // kde jaka figurka stoji
+    private final StackPane[][] squarePanes = new StackPane[BOARD_SIZE][BOARD_SIZE]; // policka na obrazovce
+    private boolean[][] legalHighlights = new boolean[BOARD_SIZE][BOARD_SIZE]; // povolene tahy (tecka)
+    private boolean[][] captureHighlights = new boolean[BOARD_SIZE][BOARD_SIZE]; // brani (vetsi krouzek)
+    private int selectedRow = -1; // -1 = nic neni vybrane
     private int selectedCol = -1;
 
-    // Hlida, jestli se kral nebo veze uz pohnuly (kvuli rosade)
+    // prava na rosadu
     private boolean whiteKingSideCastle = true;
     private boolean whiteQueenSideCastle = true;
     private boolean blackKingSideCastle = true;
     private boolean blackQueenSideCastle = true;
 
-    // Souradnice pole preskoceneho pescem o 2 pole (kvuli brani mimochodem)
+    // souradnice pole pro en passant
     private int enPassantRow = -1;
     private int enPassantCol = -1;
 
-    // Historie tahu pro vypis a vysledek partie
+    // historie tahu a vysledek
     private final List<String> sanMoves = new ArrayList<>();
     private String gameResult = "*";
 
-    // Pocet vyskytu jednotlivych pozic v partii (kvuli remize trojim opakovanim)
+    // pocitani stejnych pozic kvuli remize trojim opakovanim
     private final Map<String, Integer> positionCounts = new HashMap<>();
 
-    // Snimek jedne pozice v historii partie (pro posouvani sipkami)
+    // snapshot jedne pozice v historii (pro krokovani sipkami)
     private static class BoardSnapshot {
         final Piece[][] board;
         final boolean whiteToMove;
@@ -157,9 +165,9 @@ public class GameController {
     }
 
     private final List<BoardSnapshot> historySnapshots = new ArrayList<>();
-    private int viewIndex = 0; // Index aktualne zobrazene pozice v historii
+    private int viewIndex = 0; // index aktualne zobrazene pozice v historii
 
-    // Casomira a online rezim
+    // casomira a online rezim
     private int whiteTimeSeconds;
     private int blackTimeSeconds;
     private boolean hasTimeLimit = false;
@@ -168,21 +176,44 @@ public class GameController {
     private boolean isOnline = false;
     private boolean isLocalPlayerWhite = true;
     private NetworkManager networkManager;
+    private Node sidePanelNode;
 
-
-    // Spusti se automaticky hned po nacteni GameView.fxml
+    // spusti se automaticky po nacteni fxml
     @FXML
     public void initialize() {
         initializeBoardData();
         buildChessGrid();
 
-        // Vlozeni hotove sachovnice a efektove vrstvy do leveho kontejneru ze Scene Builderu
+        // vlozeni gridu a vfx overlay vrstvy do kontejneru
         vfxOverlay = new Pane();
         vfxOverlay.setMouseTransparent(true);
         vfxOverlay.setPickOnBounds(false);
+
+        boardContainer.setMinSize(120, 120);
+        boardContainer.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         boardContainer.getChildren().addAll(grid, vfxOverlay);
 
-        // Posluchace na zmenu sirky a vysky okna -> automaticky prepocita velikost desky
+        // nastaveni statusLabelu a tlacitek v pravem panelu at se text nikdy neoreze
+        if (statusLabel != null) {
+            statusLabel.setWrapText(true);
+            statusLabel.setMinWidth(0);
+            statusLabel.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(statusLabel, Priority.ALWAYS);
+            statusLabel.textProperty().addListener((obs, oldText, newText) -> fitSidePanelTexts());
+            if (statusLabel.getParent() instanceof HBox topBar) {
+                topBar.setMinHeight(Region.USE_PREF_SIZE);
+                topBar.setPrefHeight(Region.USE_COMPUTED_SIZE);
+            }
+        }
+        if (soundToggleButton != null) {
+            soundToggleButton.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        if (resignButton != null) {
+            resignButton.setMinWidth(0);
+            resignButton.textProperty().addListener((obs, oldText, newText) -> fitSidePanelTexts());
+        }
+
+        // listenery na resize -> prepocita velikost desky
         boardContainer.widthProperty().addListener((obs, oldVal, newVal) -> {
             clearCheckmateVfx();
             resizeBoard();
@@ -192,7 +223,7 @@ public class GameController {
             resizeBoard();
         });
 
-        // Vychozi skryti casomir (zobrazi se v initGame, pokud je zvolen casovy limit)
+        // defaultne skryjeme casomiry (ukazou se v initGame kdyz je nastaveny cas)
         if (blackTimerLabel != null && whiteTimerLabel != null) {
             blackTimerLabel.setVisible(false);
             blackTimerLabel.setManaged(false);
@@ -200,7 +231,7 @@ public class GameController {
             whiteTimerLabel.setManaged(false);
         }
 
-        // Napojeni klavesovych sipek doleva/doprava na krokovani historie
+        // napojeni sipek na klavesnici a responzivniho scalingu okna
         boardContainer.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
                 newScene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -212,6 +243,8 @@ public class GameController {
                         event.consume();
                     }
                 });
+
+                Platform.runLater(() -> setupResponsiveScaling(newScene));
             }
         });
 
@@ -222,7 +255,7 @@ public class GameController {
         updateGameStatus();
     }
 
-    // Inicializace hry podle nastaveni z MainMenu
+    // inicializace hry podle nastaveni z menu
     public void initGame(int timeSeconds, boolean isOnline, boolean isLocalPlayerWhite, NetworkManager networkManager) {
         this.isOnline = isOnline;
         this.isLocalPlayerWhite = isLocalPlayerWhite;
@@ -251,7 +284,7 @@ public class GameController {
         }
 
         if (isOnline && networkManager != null) {
-            // Pripojeni posluchacu pro prichozi tahy a odpojeni soupere
+            // listenery na prichozi zpravy ze site a disconnect soupere
             networkManager.setOnMessageReceived(this::handleNetworkMessage);
             networkManager.setOnDisconnected(this::handleOpponentDisconnected);
             resignButton.setText("Vzdát se");
@@ -259,7 +292,7 @@ public class GameController {
         }
     }
 
-    // Inicializace hry z vlastni pozice vytvorene v Editoru pozice
+    // inicializace hry z vlastni pozice z editoru
     public void initCustomGame(Piece[][] customBoard, boolean whiteToMove,
                                boolean wKingCastle, boolean wQueenCastle,
                                boolean bKingCastle, boolean bQueenCastle,
@@ -292,7 +325,9 @@ public class GameController {
         updateGameStatus();
     }
 
-    // Zpracovani zprav prichazejicich ze site od soupere
+    // === online a sit ===
+
+    // zpracovani prichozich zprav od soupere
     private void handleNetworkMessage(String message) {
         if (message.startsWith("MOVE ")) {
             String[] parts = message.split(" ");
@@ -302,7 +337,7 @@ public class GameController {
             int targetCol = Integer.parseInt(parts[4]);
             String promotion = parts.length > 5 ? parts[5] : null;
 
-            // Provedeme souperuv tah na desce (false = neposilat znovu po siti)
+            // provedeme souperuv tah na desce (false = neposilat znovu po siti)
             playMove(startRow, startCol, targetRow, targetCol, promotion, false);
         } else if (message.equals("RESIGN")) {
             gameOver = true;
@@ -318,7 +353,7 @@ public class GameController {
         }
     }
 
-    // Ukonci hru, pokud souper zavrel aplikaci nebo odesel do menu
+    // ukonci hru kdyz se souper odpoji nebo odejde do menu
     private void handleOpponentDisconnected() {
         if (gameOver) return;
         gameOver = true;
@@ -332,7 +367,9 @@ public class GameController {
         refreshBoard();
     }
 
-    // Spusteni vterinoveho odpoctu casu
+    // === casomira ===
+
+    // spusti vterinovy countdown casu
     private void startChessClock() {
         if (chessClock != null) {
             chessClock.stop();
@@ -366,7 +403,7 @@ public class GameController {
         chessClock.play();
     }
 
-    // Aktualizace textu a zvyrazneni aktivnich hodin
+    // update textu a zvyrazneni aktivnich hodin
     private void updateTimerLabels() {
         whiteTimerLabel.setText(formatTime(whiteTimeSeconds));
         blackTimerLabel.setText(formatTime(blackTimeSeconds));
@@ -384,14 +421,14 @@ public class GameController {
         }
     }
 
-    // Prevod sekund na format MM:SS
+    // prevod sekund na MM:SS
     private String formatTime(int totalSeconds) {
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
     }
 
-    // Konec hry pri vyprseni casu
+    // konec hry kdyz vyprsi cas
     private void handleTimeOut(boolean whiteRanOut) {
         gameOver = true;
         if (chessClock != null) chessClock.stop();
@@ -403,24 +440,28 @@ public class GameController {
         refreshBoard();
     }
 
+    // === grid a responzivni scaling ===
 
-    // Vytvori mrizku 10x10 (uprostred 8x8 policka a po obvodu listy se souradnicemi)
+    // vytvori grid 10x10 (8x8 policka + okraje se souradnicemi)
     private void buildChessGrid() {
         grid = new GridPane();
         grid.setAlignment(Pos.CENTER);
+        grid.setMinSize(0, 0);
 
         String borderStyle = "-fx-background-color: #262421; -fx-text-fill: #bababa;";
+        cornerPanes.clear();
 
         // 4 rohove ctverecky okraje
         int[][] corners = {{0, 0}, {BOARD_SIZE + 1, 0}, {0, BOARD_SIZE + 1}, {BOARD_SIZE + 1, BOARD_SIZE + 1}};
         for (int[] c : corners) {
             Pane corner = new Pane();
-            corner.setPrefSize(BORDER_SIZE, BORDER_SIZE);
+            corner.setPrefSize(currentBorderSize, currentBorderSize);
             corner.setStyle(borderStyle);
+            cornerPanes.add(corner);
             grid.add(corner, c[0], c[1]);
         }
 
-        // Popisky sloupcu (A - H) nahore i dole pomoci ASCII kodu znaku 'A'
+        // popisky sloupcu (A - H) nahore i dole
         for (int col = 0; col < BOARD_SIZE; col++) {
             String letter = String.valueOf((char) ('A' + col));
             Label topLbl = createCoordinateLabel(letter, borderStyle);
@@ -433,7 +474,7 @@ public class GameController {
             grid.add(botLbl, col + 1, BOARD_SIZE + 1);
         }
 
-        // Popisky radku (8 - 1) nalevo i napravo
+        // popisky radku (8 - 1) vlevo i vpravo
         for (int row = 0; row < BOARD_SIZE; row++) {
             String number = String.valueOf(8 - row);
             Label leftLbl = createCoordinateLabel(number, borderStyle);
@@ -446,7 +487,7 @@ public class GameController {
             grid.add(rightLbl, BOARD_SIZE + 1, row + 1);
         }
 
-        // Vygenerovani 64 hracich policek a ulozeni do pole i do mrizky
+        // vygenerovani 64 policek
         for (int visRow = 0; visRow < BOARD_SIZE; visRow++) {
             for (int visCol = 0; visCol < BOARD_SIZE; visCol++) {
                 StackPane square = createSquare(visRow, visCol);
@@ -456,48 +497,191 @@ public class GameController {
         }
     }
 
+    // napoji resize okna na skalovani side panelu a desky
+    private void setupResponsiveScaling(Scene scene) {
+        // min velikost okna at jde plynule zmensovat
+        if (scene.getWindow() instanceof Stage stage) {
+            stage.setMinWidth(540);
+            stage.setMinHeight(430);
+        }
+        scene.windowProperty().addListener((obs, oldWin, newWin) -> {
+            if (newWin instanceof Stage stage) {
+                stage.setMinWidth(540);
+                stage.setMinHeight(430);
+            }
+        });
 
-    // Dynamicky prepocet velikosti sachovnice podle velikosti okna
+        // leva cast s deskou se muze zmensovat i roztahovat
+        Parent leftSection = boardContainer.getParent();
+        if (leftSection instanceof Region leftRegion) {
+            leftRegion.setMinWidth(0);
+            leftRegion.setMinHeight(0);
+            HBox.setHgrow(leftRegion, Priority.ALWAYS);
+        }
+
+        if (topPlayerBox != null) topPlayerBox.setMinWidth(0);
+        if (bottomPlayerBox != null) bottomPlayerBox.setMinWidth(0);
+
+        // najdeme pravy side panel v root kontejneru
+        Parent root = scene.getRoot();
+        if (root instanceof HBox hbox) {
+            for (Node child : hbox.getChildren()) {
+                if (child != leftSection) {
+                    sidePanelNode = child;
+                    break;
+                }
+            }
+        } else if (root instanceof BorderPane bp) {
+            sidePanelNode = bp.getRight();
+        }
+
+        scene.widthProperty().addListener((obs, oldW, newW) -> updateResponsiveProportions(newW.doubleValue()));
+        scene.heightProperty().addListener((obs, oldH, newH) -> resizeBoard());
+        updateResponsiveProportions(scene.getWidth());
+        Platform.runLater(this::fitSidePanelTexts);
+    }
+
+    // prepocita sirku, padding a fitne texty v pravem panelu podle sirky okna
+    private void updateResponsiveProportions(double sceneWidth) {
+        if (sidePanelNode instanceof Region sideRegion && sceneWidth > 0) {
+            double targetSideWidth = Math.max(210, Math.min(390, sceneWidth * 0.28));
+            sideRegion.setMinWidth(190);
+            sideRegion.setPrefWidth(targetSideWidth);
+            sideRegion.setMaxWidth(400);
+
+            if (sideRegion instanceof VBox sideVBox) {
+                double pad = Math.max(10, Math.min(22, targetSideWidth * 0.06));
+                sideVBox.setPadding(new Insets(pad));
+                sideVBox.setSpacing(Math.max(8, Math.min(16, targetSideWidth * 0.045)));
+            }
+        }
+        fitSidePanelTexts();
+        resizeBoard();
+    }
+
+    // automaticky zmensi font statusLabelu a buttonu at se text nikdy neoreze na "..."
+    private void fitSidePanelTexts() {
+        double panelWidth = 310;
+        double padH = 36;
+        if (sidePanelNode instanceof Region sideRegion) {
+            if (sideRegion.getWidth() > 0) {
+                panelWidth = sideRegion.getWidth();
+            } else if (sideRegion.getPrefWidth() > 0) {
+                panelWidth = sideRegion.getPrefWidth();
+            }
+            Insets p = sideRegion.getPadding();
+            if (p != null) {
+                padH = p.getLeft() + p.getRight();
+            }
+        }
+
+        if (statusLabel != null) {
+            double btnWidth = (soundToggleButton != null && soundToggleButton.getWidth() > 0)
+                    ? soundToggleButton.getWidth() : 36;
+            double availableWidth = panelWidth - padH - btnWidth - 18;
+            if (availableWidth > 40) {
+                double maxFont = Math.max(11.5, Math.min(17.0, panelWidth * 0.052));
+                double fittedFont = computeFittedFontSize(statusLabel.getText(), FontWeight.BOLD, maxFont, 11.0, availableWidth);
+                statusLabel.setFont(Font.font("System", FontWeight.BOLD, fittedFont));
+            }
+        }
+
+        if (resignButton != null) {
+            double availableBtnWidth = ((panelWidth - padH - 10) * 0.58) - 14;
+            if (availableBtnWidth > 30) {
+                double maxBtnFont = Math.max(10.5, Math.min(13.5, panelWidth * 0.042));
+                double fittedBtnFont = computeFittedFontSize(resignButton.getText(), FontWeight.BOLD, maxBtnFont, 9.5, availableBtnWidth);
+                resignButton.setFont(Font.font("System", FontWeight.BOLD, fittedBtnFont));
+            }
+        }
+    }
+
+    // zmeri sirku textu a zmensuje font dokud se nevejde do maxWidth
+    private double computeFittedFontSize(String text, FontWeight weight, double maxSize, double minSize, double maxWidth) {
+        if (text == null || text.isEmpty()) return maxSize;
+        Text helper = new Text(text);
+        double size = maxSize;
+        helper.setFont(Font.font("System", weight, size));
+        while (helper.getLayoutBounds().getWidth() > maxWidth && size > minSize) {
+            size -= 0.5;
+            helper.setFont(Font.font("System", weight, size));
+        }
+        return size;
+    }
+
+    // dynamicky resize policek, okraju, list hracu i figurek
     private void resizeBoard() {
         closePromotionMenu();
-        double available = Math.min(boardContainer.getWidth() - 40, boardContainer.getHeight() - 8);
-        if (available <= 100) return;
 
-        currentTileSize = (available - (BORDER_SIZE * 2)) / BOARD_SIZE;
+        double available = Math.min(boardContainer.getWidth() - 24, boardContainer.getHeight() - 8);
+        if (available <= 60) return;
 
-        // Zarovnani horniho a dolniho panelu hrace na stejnou sirku jako ma sachovnice
-        double exactBoardWidth = (currentTileSize * BOARD_SIZE) + (BORDER_SIZE * 2);
-        if (topPlayerBox != null) {
-            topPlayerBox.setPrefWidth(exactBoardWidth);
-            topPlayerBox.setMaxWidth(exactBoardWidth);
+        // okraj se souradnicemi tvori cca 4.2 % desky (min 16, max 30 px)
+        currentBorderSize = Math.max(16, Math.min(30, available * 0.042));
+        currentTileSize = (available - (currentBorderSize * 2)) / BOARD_SIZE;
+
+        // zarovnani horniho a dolniho player baru na sirku desky
+        double exactBoardWidth = (currentTileSize * BOARD_SIZE) + (currentBorderSize * 2);
+        scalePlayerBar(topPlayerBox, exactBoardWidth);
+        scalePlayerBar(bottomPlayerBox, exactBoardWidth);
+
+        // resize rohu a fontu souradnic
+        double coordFontSize = Math.max(9, currentBorderSize * 0.48);
+        Font coordFont = Font.font("SansSerif", FontWeight.BOLD, coordFontSize);
+
+        for (Pane corner : cornerPanes) {
+            corner.setPrefSize(currentBorderSize, currentBorderSize);
         }
-        if (bottomPlayerBox != null) {
-            bottomPlayerBox.setPrefWidth(exactBoardWidth);
-            bottomPlayerBox.setMaxWidth(exactBoardWidth);
+        for (Label l : colLabels) {
+            l.setPrefSize(currentTileSize, currentBorderSize);
+            l.setFont(coordFont);
+        }
+        for (Label l : rowLabels) {
+            l.setPrefSize(currentBorderSize, currentTileSize);
+            l.setFont(coordFont);
         }
 
-        for (Label l : colLabels) l.setPrefWidth(currentTileSize);
-        for (Label l : rowLabels) l.setPrefHeight(currentTileSize);
-
+        // resize vsech 64 policek a prekresleni obsahu
         for (int r = 0; r < BOARD_SIZE; r++) {
             for (int c = 0; c < BOARD_SIZE; c++) {
                 squarePanes[r][c].setPrefSize(currentTileSize, currentTileSize);
-                if (!squarePanes[r][c].getChildren().isEmpty()
-                        && squarePanes[r][c].getChildren().get(0) instanceof ImageView iv) {
-                    iv.setFitWidth(currentTileSize * 0.85);
-                    iv.setFitHeight(currentTileSize * 0.85);
-                }
-                if (gameOver && squarePanes[r][c].getChildren().size() > 1
-                        && squarePanes[r][c].getChildren().get(1) instanceof ImageView badgeIv) {
-                    badgeIv.setFitWidth(currentTileSize * 0.38);
-                    badgeIv.setFitHeight(currentTileSize * 0.38);
+            }
+        }
+        refreshBoard();
+    }
+
+    // preskaluje sirku, vysku, avatar i font timeru v liste hrace
+    private void scalePlayerBar(HBox playerBar, double exactBoardWidth) {
+        if (playerBar == null) return;
+
+        playerBar.setPrefWidth(exactBoardWidth);
+        playerBar.setMaxWidth(exactBoardWidth);
+
+        double barHeight = Math.max(34, Math.min(54, currentTileSize * 0.68));
+        playerBar.setPrefHeight(barHeight);
+        double vPad = Math.max(3, Math.min(10, currentTileSize * 0.12));
+        playerBar.setPadding(new Insets(vPad, 0, vPad, 0));
+
+        double avatarRadius = Math.max(11, Math.min(19, currentTileSize * 0.24));
+        double nameFontSize = Math.max(13, Math.min(18, currentTileSize * 0.23));
+        double timerFontSize = Math.max(13, Math.min(19, currentTileSize * 0.24));
+
+        for (Node child : playerBar.getChildren()) {
+            if (child instanceof Circle circle) {
+                circle.setRadius(avatarRadius);
+            } else if (child instanceof Label lbl) {
+                if (lbl == whiteTimerLabel || lbl == blackTimerLabel) {
+                    lbl.setFont(Font.font("Monospaced", FontWeight.BOLD, timerFontSize));
+                } else {
+                    lbl.setFont(Font.font("System", FontWeight.BOLD, nameFontSize));
                 }
             }
         }
     }
 
+    // === tlacitka v pravem panelu ===
 
-    // Prepinani zvuku (mute / unmute) - lze napojit na tlacitko v GameView.fxml pres onAction="#onToggleSoundClick"
+    // toggle zvuku (mute / unmute)
     @FXML
     private void onToggleSoundClick() {
         soundManager.setEnabled(!soundManager.isEnabled());
@@ -507,6 +691,7 @@ public class GameController {
         }
     }
 
+    // nastavi ikonu zvuku podle stavu soundManageru
     private void updateSoundButtonText() {
         if (soundToggleButton != null) {
             if (soundIconView == null) {
@@ -522,8 +707,7 @@ public class GameController {
         }
     }
 
-
-    // Tlacitko vzdat se -> ukonci hru a vyhodnoti viteze
+    // button vzdat se -> ukonci hru a vyhodnoti viteze
     @FXML
     private void onResignClick() {
         if (gameOver) return;
@@ -546,8 +730,7 @@ public class GameController {
         }
     }
 
-
-    // Tlacitko zpet do hlavniho menu -> zastavi cas, zavre sit a nacte MainMenu.fxml
+    // button zpet do menu -> stopne cas, zavre sit a nacte MainMenu.fxml
     @FXML
     private void onBackToMenuClick() throws Exception {
         clearCheckmateVfx();
@@ -564,10 +747,7 @@ public class GameController {
         stage.setScene(new Scene(root));
     }
 
-
-    // ===============================
-    //  NAVIGACE V HISTORII TAHU
-    // ===============================
+    // === navigace v historii tahu ===
 
     @FXML
     private void onFirstMoveClick() {
@@ -589,6 +769,7 @@ public class GameController {
         goToHistoryIndex(historySnapshots.size() - 1);
     }
 
+    // skoci na vybrany snapshot v historii a oznaci radek v listu
     private void goToHistoryIndex(int newIndex) {
         if (historySnapshots.isEmpty()) return;
         int clamped = Math.max(0, Math.min(historySnapshots.size() - 1, newIndex));
@@ -599,7 +780,6 @@ public class GameController {
         refreshBoard();
         updateHistoryNavButtons();
 
-        // Oznaci odpovidajici radek v seznamu tahu napravo
         if (viewIndex == 0) {
             moveHistoryList.getSelectionModel().clearSelection();
         } else {
@@ -611,6 +791,7 @@ public class GameController {
         }
     }
 
+    // vrati zobrazeni na posledni pozici
     private void jumpToLatestSnapshot() {
         if (!historySnapshots.isEmpty() && viewIndex != historySnapshots.size() - 1) {
             viewIndex = historySnapshots.size() - 1;
@@ -620,10 +801,12 @@ public class GameController {
         }
     }
 
+    // true kdyz prohlizime historii (read-only rezim)
     private boolean isViewingHistory() {
         return !historySnapshots.isEmpty() && viewIndex < historySnapshots.size() - 1;
     }
 
+    // disable/enable tlacitek historie podle pozice
     private void updateHistoryNavButtons() {
         if (firstMoveBtn == null) return;
         boolean atStart = viewIndex <= 0;
@@ -634,6 +817,7 @@ public class GameController {
         lastMoveBtn.setDisable(atEnd);
     }
 
+    // reset historie na aktualni pozici
     private void resetHistoryWithCurrentBoard() {
         historySnapshots.clear();
         historySnapshots.add(new BoardSnapshot(copyBoard(boardState), isOnMove, -1, -1, -1, -1));
@@ -641,7 +825,7 @@ public class GameController {
         updateHistoryNavButtons();
     }
 
-    // Rychla kopie referenci na figurky v poli (bez opetovneho nacitani PNG z disku)
+    // rychla melka kopie pole figurek
     private Piece[][] copyBoard(Piece[][] source) {
         Piece[][] copy = new Piece[BOARD_SIZE][BOARD_SIZE];
         for (int r = 0; r < BOARD_SIZE; r++) {
@@ -650,15 +834,11 @@ public class GameController {
         return copy;
     }
 
+    // === logika hry a klikani ===
 
-    // ===============================
-    //  LOGIKA HRY
-    // ===============================
-
-    // Zakladni rozestaveni figurek na zacatku partie (false = cerny, true = bily)
+    // zakladni rozestaveni figurek (false = cerny, true = bily)
     private void initializeBoardData() {
-
-        // tmave figurky nahore (radek 0)
+        // cerne figury nahore (radek 0)
         boardState[0][0] = new Rook(false);
         boardState[0][1] = new Knight(false);
         boardState[0][2] = new Bishop(false);
@@ -674,7 +854,7 @@ public class GameController {
             boardState[6][col] = new Pawn(true);
         }
 
-        // svetle figurky dole (radek 7)
+        // bile figury dole (radek 7)
         boardState[7][0] = new Rook(true);
         boardState[7][1] = new Knight(true);
         boardState[7][2] = new Bishop(true);
@@ -685,9 +865,10 @@ public class GameController {
         boardState[7][7] = new Rook(true);
     }
 
-    // Vytvori jedno klikaci policko StackPane (reaguje okamzite pri stisku tlacitka mysi)
+    // vytvori klikaci policko StackPane
     private StackPane createSquare(int visualRow, int visualCol) {
         StackPane square = new StackPane();
+        square.setMinSize(0, 0);
         square.setPrefSize(currentTileSize, currentTileSize);
         square.setAlignment(Pos.CENTER);
         square.setOnMousePressed(event -> {
@@ -700,17 +881,17 @@ public class GameController {
         return square;
     }
 
-
-    // Hlavni logika po kliknuti na jakekoliv policko
+    // hlavni logika po kliknuti na policko
     private void handleSquareClick(int row, int col) {
-        // Kdyz uz skoncila hra, prohlizime historii nebo je otevrena nabidka promeny pesce, klikani ignorujeme
+        // pri konci hry, v historii nebo pri promene pesce klikani ignorujeme
         if (gameOver || promotionOverlay != null || isViewingHistory()) return;
 
-        // V online rezimu muze klikat jen hrac, ktery je prave na tahu
+        // v online modu muze klikat jen hrac na tahu
         if (isOnline && isOnMove != isLocalPlayerWhite) return;
 
         Piece clickedPiece = boardState[row][col];
-        // Kliknuti na vlastni figurku -> vybereme ji, nebo odznacime pokud uz vybrana byla
+
+        // klik na vlastni figurku -> vyber nebo odznaceni
         if (clickedPiece != null && clickedPiece.isWhite() == isOnMove) {
             if (row == selectedRow && col == selectedCol) {
                 clearSelection();
@@ -721,27 +902,27 @@ public class GameController {
             return;
         }
 
-        // Kliknuti na prazdne pole nebo souperovu figurku bez predchoziho vyberu nedela nic
+        // klik na prazdne pole nebo soupere bez vyberu nic nedela
         if (selectedRow == -1) return;
 
         Piece movingPiece = boardState[selectedRow][selectedCol];
-        // Kontrola, jestli je tah na cilove pole podle pravidel
+
+        // check jestli je tah legalni
         if (isLegalMove(selectedRow, selectedCol, row, col, isOnMove)) {
-            // Dosel pesec na konec sachovnice (radek 0 pro bileho, 7 pro cerneho)? -> Otevreme menu promeny
+            // dosel pesec na konec desky? -> otevreme dropdown promeny
             if (movingPiece instanceof Pawn && row == (movingPiece.isWhite() ? 0 : 7)) {
                 showPromotionMenu(selectedRow, selectedCol, row, col, movingPiece.isWhite());
             } else {
                 playMove(selectedRow, selectedCol, row, col, null, true);
             }
         } else {
-            // Tah neni povoleny -> zrusime vyber
+            // nelegalni tah -> reset vyberu
             clearSelection();
             refreshBoard();
         }
     }
 
-
-    // Oznaci figurku a ulozi si vsechny jeji povolene tahy do zvyraznovacich poli
+    // vybere figurku a ulozi jeji legalni tahy do highlight poli
     private void selectPiece(int row, int col) {
         clearSelection();
         selectedRow = row;
@@ -751,15 +932,14 @@ public class GameController {
             int targetRow = move[0];
             int targetCol = move[1];
             legalHighlights[targetRow][targetCol] = true;
-            // Zjistime, jestli na tom policku bereme souperovu figurku (nebo jde o en passant)
+            // check jestli jde o brani nebo en passant
             captureHighlights[targetRow][targetCol] = boardState[targetRow][targetCol] != null
                     || isEnPassantMove(row, col, targetRow, targetCol);
         }
         refreshBoard();
     }
 
-
-    // Vymaze vyber figurky i vsechny tecky povolenych tahu
+    // reset vyberu figurky a highlight poli
     private void clearSelection() {
         selectedRow = -1;
         selectedCol = -1;
@@ -767,7 +947,7 @@ public class GameController {
         captureHighlights = new boolean[BOARD_SIZE][BOARD_SIZE];
     }
 
-    // Provede tah, upravi stav desky, prepne hrace a pripadne odesle tah po siti
+    // provede tah, upravi stav desky, prepne hrace a pripadne posle tah po siti
     private void playMove(int startRow, int startCol, int targetRow, int targetCol, String promotion, boolean sendOverNetwork) {
         Piece movingPiece = boardState[startRow][startCol];
         Piece capturedPiece = boardState[targetRow][targetCol];
@@ -775,31 +955,31 @@ public class GameController {
         boolean wasCapture = capturedPiece != null || enPassantCapture;
         boolean castling = isCastlingMove(movingPiece, startRow, startCol, targetRow, targetCol);
 
-        // Sestaveni sachoveho zapisu tahu jeste pred zmenou pozic na desce
+        // sestavi san notaci jeste pred zmenou pozice
         String moveNotation = buildSanNotation(movingPiece, startRow, startCol, targetRow, targetCol,
                 wasCapture, castling, promotion);
 
-        // Kdyz byla sebrana vez, odebere se ji pravo na rosadu
+        // kdyz byla sebrana vez, ztraci pravo na rosadu
         if (capturedPiece instanceof Rook) {
             revokeRookCastleRight(capturedPiece.isWhite(), targetRow, targetCol);
         }
-        // Pri brani mimochodem smazeme souperova pesce stojiciho vedle
+        // pri en passant smazeme souperova pesce vedle
         if (enPassantCapture) {
             boardState[startRow][targetCol] = null;
         }
 
-        // Pohyb kralem nebo vezi rusi pravo na rosadu
+        // pohyb kralem nebo vezi rusi pravo na rosadu
         if (movingPiece instanceof King) {
             revokeKingCastleRights(movingPiece.isWhite());
         } else if (movingPiece instanceof Rook) {
             revokeRookCastleRight(movingPiece.isWhite(), startRow, startCol);
         }
 
-        // Samotny presun figurky na nove pole
+        // presun figurky na nove pole
         boardState[targetRow][targetCol] = movingPiece;
         boardState[startRow][startCol] = null;
 
-        // Pri rosade musime presunout i prislusnou vez vedle krale
+        // pri rosade presuneme i vez vedle krale
         if (castling) {
             int rookStartCol = targetCol == 6 ? 7 : 0;
             int rookTargetCol = targetCol == 6 ? 5 : 3;
@@ -807,12 +987,12 @@ public class GameController {
             boardState[targetRow][rookStartCol] = null;
         }
 
-        // Promena pesce na konci desky za zvolenou figurku
+        // promena pesce na konci desky za zvolenou figurku
         if (movingPiece instanceof Pawn && (targetRow == 0 || targetRow == 7)) {
             boardState[targetRow][targetCol] = createPromotedPiece(promotion, movingPiece.isWhite());
         }
 
-        // Kdyz pesec skocil o 2 pole vpred, ulozime preskocene pole pro brani mimochodem v dalsim tahu
+        // skok pesce o 2 pole ulozi pole pro en passant v dalsim tahu
         if (movingPiece instanceof Pawn && Math.abs(targetRow - startRow) == 2) {
             enPassantRow = (startRow + targetRow) / 2;
             enPassantCol = startCol;
@@ -821,7 +1001,7 @@ public class GameController {
             enPassantCol = -1;
         }
 
-        // Predani tahu souperi, zaznam pozice, ulozeni snimku historie, prekresleni desky a kontrola sachu/matu
+        // predani tahu, zapis pozice, snapshot, refresh a check sachu/matu
         isOnMove = !isOnMove;
         updateBoardFlipState();
         clearSelection();
@@ -842,7 +1022,7 @@ public class GameController {
         boolean nowInCheck = isInCheck(isOnMove);
         boolean checkmateNow = gameOver && nowInCheck;
 
-        // Pridani znaku sachu (+) nebo matu (#) a zapis do praveho panelu
+        // prida + nebo # a zapise tah do listu
         if (checkmateNow) {
             moveNotation += "#";
         } else if (nowInCheck) {
@@ -850,7 +1030,7 @@ public class GameController {
         }
         recordMoveInHistory(moveNotation);
 
-        // Zvukovy efekt podle vysledku tahu (mat > sach > rosada > sebrani > bezny tah)
+        // sfx podle typu tahu (mat > sach > rosada > capture > move)
         if (checkmateNow) {
             soundManager.play(SoundManager.SoundType.MATE);
         } else if (nowInCheck) {
@@ -863,7 +1043,7 @@ public class GameController {
             soundManager.play(SoundManager.SoundType.MOVE);
         }
 
-        // Odeslani tahu souperi v online rezimu
+        // odeslani tahu souperi v online modu
         if (isOnline && sendOverNetwork && networkManager != null) {
             String msg = "MOVE " + startRow + " " + startCol + " " + targetRow + " " + targetCol
                     + (promotion != null ? " " + promotion : "");
@@ -871,13 +1051,14 @@ public class GameController {
         }
     }
 
-    // Prevede souradnice tahu do standardni sachove notace (napr. e4, Nf3, O-O)
+    // prevede tah do san notace (napr. e4, exd5, Qf3, O-O)
     private String buildSanNotation(Piece piece, int sRow, int sCol, int tRow, int tCol,
                                     boolean isCapture, boolean isCastling, String promotion) {
         if (isCastling) {
             return tCol == 6 ? "O-O" : "O-O-O";
         }
-        // Prevod souradnic pole na sachovy nazev (sloupec a-h, radek 8-1)
+
+        // prevod indexu na sachove souradnice (a-h, 8-1)
         String targetSquare = "" + (char) ('a' + tCol) + (8 - tRow);
         if (piece instanceof Pawn) {
             String prefix = isCapture ? ((char) ('a' + sCol)) + "x" : "";
@@ -885,7 +1066,6 @@ public class GameController {
             return prefix + targetSquare + promo;
         }
 
-        // Urceni pismene figurky podle jeji tridy pomoci moderniho switche
         String pieceLetter = switch (piece) {
             case Knight k -> "K";
             case Queen q -> "Q";
@@ -897,32 +1077,32 @@ public class GameController {
         return pieceLetter + (isCapture ? "x" : "") + targetSquare;
     }
 
-    // Zapise tah do seznamu v pravem panelu (sdruzuje bily a cerny tah na jeden radek)
+    // zapise tah do listu (bily a cerny tah na jeden radek)
     private void recordMoveInHistory(String san) {
         sanMoves.add(san);
         int moveNumber = (sanMoves.size() + 1) / 2;
         if (sanMoves.size() % 2 == 1) {
-            // Lichy tah = tah bileho -> vytvori novy ocislovany radek
+            // tah bileho -> novy radek
             moveHistoryList.getItems().add(moveNumber + ". " + san);
         } else {
-            // Sudy tah = tah cerneho -> dopise ho na konec posledniho radku
+            // tah cerneho -> dopise se na konec posledniho radku
             int lastIdx = moveHistoryList.getItems().size() - 1;
             String prev = moveHistoryList.getItems().get(lastIdx);
             moveHistoryList.getItems().set(lastIdx, prev + "   " + san);
         }
-        moveHistoryList.scrollTo(moveHistoryList.getItems().size() - 1); // odroluje na posledni tah
+        moveHistoryList.scrollTo(moveHistoryList.getItems().size() - 1);
     }
 
+    // === dropdown promeny pesce ===
 
-    // Zobrazi plovouci dropdown menu pro vyber figurky pri promene pesce (styl Chess.com)
+    // zobrazi plovouci menu pro vyber figurky pri promene pesce
     private void showPromotionMenu(int startRow, int startCol, int targetRow, int targetCol, boolean white) {
         closePromotionMenu();
 
-        // Pruhledna vrstva pres celou sachovnici (kliknuti mimo menu vyber zrusi)
+        // pruhledny overlay pres desku (klik mimo zrusi vyber)
         promotionOverlay = new Pane();
         promotionOverlay.setOnMouseClicked(e -> closePromotionMenu());
 
-        // Bily ma nabidku shora dolu, cerny zdola nahoru
         String[] choices = white
                 ? new String[]{"Queen", "Knight", "Rook", "Bishop"}
                 : new String[]{"Bishop", "Rook", "Knight", "Queen"};
@@ -937,7 +1117,6 @@ public class GameController {
         );
         menuBox.setEffect(new DropShadow(18, Color.rgb(0, 0, 0, 0.55)));
 
-        // Vytvoreni 4 klikacich policek s ikonami figurek
         for (String choice : choices) {
             Piece samplePiece = createPromotedPiece(choice, white);
 
@@ -953,15 +1132,15 @@ public class GameController {
             icon.setSmooth(true);
             optionTile.getChildren().add(icon);
 
-            // Zvyrazneni policka pri najeti mysi
+            // hover efekt
             optionTile.setOnMouseEntered(e ->
                     optionTile.setStyle("-fx-background-color: #e6e6e6; -fx-background-radius: 6; -fx-cursor: hand;"));
             optionTile.setOnMouseExited(e ->
                     optionTile.setStyle("-fx-background-color: transparent; -fx-background-radius: 6; -fx-cursor: hand;"));
 
-            // Kliknuti na figurku dokonci tah s vybranou promenou
+            // klik na figurku dokonci tah
             optionTile.setOnMouseClicked(e -> {
-                e.consume(); // zabrani tomu, aby kliknuti proslo na pruhlednou vrstvu pod tim a zrusilo vyber
+                e.consume(); // at klik neprojde na overlay pod tim
                 closePromotionMenu();
                 playMove(startRow, startCol, targetRow, targetCol, choice, true);
             });
@@ -969,7 +1148,7 @@ public class GameController {
             menuBox.getChildren().add(optionTile);
         }
 
-        // Vypocet presne pozice sloupce na obrazovce, aby menu sedelo primo nad polickem
+        // prepocet pozice menu primo nad cilove policko
         int logicalTopRow = white ? 0 : 4;
         int visualTopRow = toVisualRow(logicalTopRow);
         int visualTargetCol = toVisualCol(targetCol);
@@ -984,7 +1163,7 @@ public class GameController {
         boardContainer.getChildren().add(promotionOverlay);
     }
 
-    // Odstrani plovouci menu promeny ze sachovnice
+    // zavre dropdown promeny
     private void closePromotionMenu() {
         if (promotionOverlay != null) {
             boardContainer.getChildren().remove(promotionOverlay);
@@ -992,8 +1171,7 @@ public class GameController {
         }
     }
 
-
-    // Vytvori novou instanci figurky podle zvoleneho nazvu pri promene pesce
+    // vytvori instanci zvolene figurky pri promene
     private Piece createPromotedPiece(String choice, boolean white) {
         if ("Rook".equals(choice)) return new Rook(white);
         if ("Bishop".equals(choice)) return new Bishop(white);
@@ -1001,11 +1179,9 @@ public class GameController {
         return new Queen(white);
     }
 
-    // -------------------------------
-    //  STATUS HRY A PRAVIDLA
-    // -------------------------------
+    // === status hry a pravidla ===
 
-    // Nastavi ikony viteze a porazeneho nad krale
+    // nastavi badge viteze a porazeneho nad krale
     private void setWinLossIcons(boolean whiteWon, javafx.scene.image.Image loserLightIcon, javafx.scene.image.Image loserDarkIcon) {
         if (whiteWon) {
             whiteKingEndIcon = winIcon;
@@ -1016,19 +1192,19 @@ public class GameController {
         }
     }
 
-    // Nastavi ikony remizy nad oba krale
+    // nastavi badge remizy nad oba krale
     private void setDrawIcons() {
         whiteKingEndIcon = drawIconL;
         blackKingEndIcon = drawIconD;
     }
 
-    // Vyhodnoti stav partie po kazdem tahu (sachmat, pat, nedostatek materialu, opakovani pozice, vzdani se)
+    // vyhodnoti stav partie po tahu (mat, pat, material, opakovani, resign)
     private void updateGameStatus() {
         boolean inCheck = isInCheck(isOnMove);
         boolean hasLegalMove = hasAnyLegalMove(isOnMove);
         String sideToMove = isOnMove ? "Bílý" : "Černý";
 
-        // Hrac na tahu nema zadny legalni tah -> bud je to sachmat, nebo pat
+        // hrac na tahu nema legalni tah -> mat nebo pat
         if (!hasLegalMove) {
             gameOver = true;
             if (chessClock != null) chessClock.stop();
@@ -1047,7 +1223,7 @@ public class GameController {
             return;
         }
 
-        // Kontrola, jestli na desce zbyva dost figurek na to dat mat
+        // remiza kvuli nedostatku materialu
         if (isInsufficientMaterial()) {
             gameOver = true;
             if (chessClock != null) chessClock.stop();
@@ -1059,7 +1235,7 @@ public class GameController {
             return;
         }
 
-        // Kontrola remizy trojim opakovanim stejne pozice
+        // remiza trojim opakovanim pozice
         if (isThreefoldRepetition()) {
             gameOver = true;
             if (chessClock != null) chessClock.stop();
@@ -1071,7 +1247,7 @@ public class GameController {
             return;
         }
 
-        // Kontrola, jestli nekdo nekliknul na tlacitko Vzdat se v offline rezimu
+        // ukonceni po kliknuti na resign v offline modu
         if (resign) {
             gameOver = true;
             if (chessClock != null) chessClock.stop();
@@ -1087,7 +1263,7 @@ public class GameController {
             return;
         }
 
-        // Hra pokracuje -> aktualizujeme text kdo je na tahu a popisek tlacitka
+        // hra pokracuje -> update status labelu a buttonu
         gameOver = false;
         if (isOnline) {
             boolean myTurn = (isOnMove == isLocalPlayerWhite);
@@ -1100,7 +1276,7 @@ public class GameController {
         }
     }
 
-    // Zjisti, jestli nastala automaticka remiza kvuli nedostatku figurek (napr. jen kralove)
+    // check jestli je remiza kvuli nedostatku figurek
     private boolean isInsufficientMaterial() {
         int bishops = 0, knights = 0, bishopSquareColor = -1;
         boolean bishopsShareSquareColor = true;
@@ -1109,7 +1285,7 @@ public class GameController {
             for (int col = 0; col < BOARD_SIZE; col++) {
                 Piece piece = boardState[row][col];
                 if (piece == null || piece instanceof King) continue;
-                // Jakmile je na desce pesec, vez nebo dama, mat jde vzdy dat
+                // pesec, vez nebo dama vzdy mat dat umi
                 if (piece instanceof Pawn || piece instanceof Rook || piece instanceof Queen) return false;
                 if (piece instanceof Knight) {
                     knights++;
@@ -1122,13 +1298,11 @@ public class GameController {
             }
         }
         int minorPieceCount = bishops + knights;
-        if (minorPieceCount <= 1) return true; // napr. kral + strelec proti samotnemu krali
-        return knights == 0 && bishops > 0 && bishopsShareSquareColor; // jen strelci na stejne barve poli
+        if (minorPieceCount <= 1) return true;
+        return knights == 0 && bishops > 0 && bishopsShareSquareColor;
     }
 
-    // ===============================
-    //  TROJI OPAKOVANI POZICE (DRAW BY REPETITION)
-    // ===============================
+    // === troji opakovani pozice ===
 
     private void resetPositionHistory() {
         positionCounts.clear();
@@ -1145,7 +1319,7 @@ public class GameController {
         return positionCounts.getOrDefault(key, 0) >= 3;
     }
 
-    // Vytvori jednoznacny otisk aktualni pozice (figurky + hrac na tahu + prava rosady + platny en passant)
+    // vytvori string key aktualni pozice (figurky + tah + rosady + en passant)
     private String buildPositionKey() {
         StringBuilder sb = new StringBuilder(80);
         for (int r = 0; r < BOARD_SIZE; r++) {
@@ -1175,7 +1349,7 @@ public class GameController {
                 .append(blackKingSideCastle ? 'k' : '-')
                 .append(blackQueenSideCastle ? 'q' : '-');
 
-        // En passant zahrneme jen tehdy, pokud ho hrac na tahu skutecne muze legalne zahrat
+        // en passant pocitame jen kdyz ho jde v tu chvili realne zahrat
         boolean canEnPassant = false;
         if (enPassantRow != -1 && enPassantCol != -1) {
             int pawnRow = isOnMove ? enPassantRow + 1 : enPassantRow - 1;
@@ -1192,7 +1366,9 @@ public class GameController {
         return sb.toString();
     }
 
-    // Zkontroluje, jestli ma hrac na tahu alespon jeden mozny legalni tah
+    // === validace tahu, sachu, rosady a en passant ===
+
+    // check jestli ma hrac alespon jeden legalni tah
     private boolean hasAnyLegalMove(boolean white) {
         for (int row = 0; row < BOARD_SIZE; row++) {
             for (int col = 0; col < BOARD_SIZE; col++) {
@@ -1208,7 +1384,7 @@ public class GameController {
         return false;
     }
 
-    // Vrati pole vsech povolenych souradnic [radek, sloupec] pro jednu konkretni figurku
+    // vrati pole povolenych souradnic [row, col] pro figurku
     private int[][] getLegalMoves(int startRow, int startCol, boolean white) {
         int[][] candidates = new int[BOARD_SIZE * BOARD_SIZE][2];
         int count = 0;
@@ -1221,19 +1397,19 @@ public class GameController {
                 }
             }
         }
-        // System.arraycopy zkopiruje jen nalezeny pocet tahu do noveho pole presne velikosti
         int[][] moves = new int[count][2];
         System.arraycopy(candidates, 0, moves, 0, count);
         return moves;
     }
 
-    // Overi, jestli je tah podle pravidel sachu a jestli nezanecha vlastniho krale v sachu
+    // overi jestli je tah podle pravidel a nenecha vlastniho krale v sachu
     private boolean isLegalMove(int startRow, int startCol, int targetRow, int targetCol, boolean white) {
         if (!isOnBoard(startRow, startCol) || !isOnBoard(targetRow, targetCol)) return false;
 
         Piece movingPiece = boardState[startRow][startCol];
         Piece targetPiece = boardState[targetRow][targetCol];
-        // Nelze tahnout cizi figurkou, vzit vlastni figurku ani primo sebrat krale
+
+        // nejde tahnout cizi figurkou, vzit vlastni ani sebrat krale
         if (movingPiece == null || movingPiece.isWhite() != white
                 || (targetPiece != null && (targetPiece.isWhite() == white || targetPiece instanceof King))) {
             return false;
@@ -1251,7 +1427,7 @@ public class GameController {
         return moveLeavesKingSafe(startRow, startCol, targetRow, targetCol, castling, enPassantCapture);
     }
 
-    // Simulace tahu nanecisto: zkusi figurku posunout, overi sach na vlastniho krale a hned vse vrati zpet
+    // simulace tahu nanecisto -> posune, zkontroluje sach a vrati zpet
     private boolean moveLeavesKingSafe(int startRow, int startCol, int targetRow, int targetCol,
                                        boolean castling, boolean enPassantCapture) {
         Piece movingPiece = boardState[startRow][startCol];
@@ -1266,7 +1442,7 @@ public class GameController {
             rook = boardState[startRow][rookStartCol];
         }
 
-        // Docasne provedeni tahu v pameti
+        // docasny posun v pameti
         boardState[startRow][startCol] = null;
         boardState[targetRow][targetCol] = movingPiece;
         if (enPassantCapture) boardState[startRow][targetCol] = null;
@@ -1275,9 +1451,9 @@ public class GameController {
             boardState[startRow][rookStartCol] = null;
         }
 
-        boolean safe = !isInCheck(movingPiece.isWhite()); // je kral po tahu v bezpeci?
+        boolean safe = !isInCheck(movingPiece.isWhite());
 
-        // Vraceni vsech figurek na puvodni mista
+        // vraceni figurek zpet
         boardState[startRow][startCol] = movingPiece;
         boardState[targetRow][targetCol] = targetPiece;
         if (enPassantCapture) boardState[startRow][targetCol] = enPassantPawn;
@@ -1288,7 +1464,7 @@ public class GameController {
         return safe;
     }
 
-    // Kontrola vsech 4 podminek pro malou a velkou rosadu
+    // check podminek pro malou a velkou rosadu
     private boolean canCastle(boolean white, int targetCol) {
         int homeRow = white ? 7 : 0;
         if (targetCol != 2 && targetCol != 6) return false;
@@ -1305,13 +1481,13 @@ public class GameController {
         Piece rook = boardState[homeRow][rookCol];
         if (!(rook instanceof Rook) || rook.isWhite() != white) return false;
 
-        // Mezi kralem a vezi nesmi stat zadna figurka
+        // mezi kralem a vezi nesmi nic stat
         int step = kingSide ? 1 : -1;
         for (int col = 4 + step; col != rookCol; col += step) {
             if (boardState[homeRow][col] != null) return false;
         }
 
-        // Kral nesmi byt v sachu ani prechazet pres ohrozene policko
+        // kral nesmi byt v sachu ani prechazet pres ohrozene pole
         if (isSquareAttacked(homeRow, 4, !white)) return false;
         for (int col = 4 + step; ; col += step) {
             if (isSquareAttacked(homeRow, col, !white)) return false;
@@ -1320,7 +1496,7 @@ public class GameController {
         return true;
     }
 
-    // Zjisti, jestli se kral pokousi o skok o 2 pole do strany (rosada)
+    // check jestli jde o rosadu (skok krale o 2 pole)
     private boolean isCastlingMove(Piece piece, int startRow, int startCol, int targetRow, int targetCol) {
         if (!(piece instanceof King)) return false;
         int homeRow = piece.isWhite() ? 7 : 0;
@@ -1328,7 +1504,7 @@ public class GameController {
                 && (targetCol == 2 || targetCol == 6);
     }
 
-    // Zjisti, jestli pesec provadi brani mimochodem (en passant)
+    // check jestli pesec bere mimochodem (en passant)
     private boolean isEnPassantMove(int startRow, int startCol, int targetRow, int targetCol) {
         Piece movingPiece = boardState[startRow][startCol];
         if (!(movingPiece instanceof Pawn) || targetRow != enPassantRow || targetCol != enPassantCol
@@ -1341,7 +1517,7 @@ public class GameController {
         return capturedPawn instanceof Pawn && capturedPawn.isWhite() != movingPiece.isWhite();
     }
 
-    // Najde krale dane barvy a overi, jestli na nej neutoci zadna souperova figurka
+    // najde krale dane barvy a overi jestli neni v sachu
     private boolean isInCheck(boolean white) {
         int kingRow = -1, kingCol = -1;
         for (int row = 0; row < BOARD_SIZE; row++) {
@@ -1358,7 +1534,7 @@ public class GameController {
         return kingRow == -1 || isSquareAttacked(kingRow, kingCol, !white);
     }
 
-    // Pomocna kontrola sachu nad libovolnym snimkem desky v historii
+    // pomocny check sachu nad snapshotem z historie
     private boolean isInCheckOnBoard(Piece[][] board, boolean white) {
         int kingRow = -1, kingCol = -1;
         for (int r = 0; r < BOARD_SIZE; r++) {
@@ -1384,7 +1560,7 @@ public class GameController {
         return attacked;
     }
 
-    // Zkontroluje, jestli na dane policko utoci nejaka figurka zadane barvy
+    // check jestli na policko utoci figurka dane barvy
     private boolean isSquareAttacked(int targetRow, int targetCol, boolean byWhite) {
         for (int row = 0; row < BOARD_SIZE; row++) {
             for (int col = 0; col < BOARD_SIZE; col++) {
@@ -1404,7 +1580,7 @@ public class GameController {
                 } else if (piece instanceof King) {
                     if ((absRow != 0 || absCol != 0) && absRow <= 1 && absCol <= 1) return true;
                 } else {
-                    // Vez, strelec a dama musi mit k cili volnou cestu (pathIsClear)
+                    // vez, strelec a dama musi mit volnou cestu
                     boolean diagonal = absRow == absCol && absRow > 0;
                     boolean straight = (rowDistance == 0 || colDistance == 0)
                             && (rowDistance != 0 || colDistance != 0);
@@ -1418,9 +1594,8 @@ public class GameController {
         return false;
     }
 
-    // Projde policka mezi startem a cilem a overi, ze v ceste nestoji zadna figurka
+    // overi ze mezi startem a cilem nestoji zadna figurka
     private boolean pathIsClear(int startRow, int startCol, int targetRow, int targetCol) {
-        // Integer.compare vrati -1, 0 nebo 1 podle smeru pohybu
         int rowStep = Integer.compare(targetRow, startRow);
         int colStep = Integer.compare(targetCol, startCol);
         int row = startRow + rowStep;
@@ -1433,7 +1608,7 @@ public class GameController {
         return true;
     }
 
-    // Odebere obe prava na rosadu po pohybu krale
+    // odebere obe prava na rosadu po pohybu krale
     private void revokeKingCastleRights(boolean white) {
         if (white) {
             whiteKingSideCastle = false;
@@ -1444,7 +1619,7 @@ public class GameController {
         }
     }
 
-    // Odebere pravo na rosadu na strane konkretni veze (sloupec 0 nebo 7)
+    // odebere pravo na rosadu na strane konkretni veze
     private void revokeRookCastleRight(boolean white, int row, int col) {
         int homeRow = white ? 7 : 0;
         if (row != homeRow) return;
@@ -1457,14 +1632,12 @@ public class GameController {
         }
     }
 
-    // Ochrana, abychom nevysli mimo indexy pole 0..7
+    // check jestli jsou souradnice uvnitr desky 0..7
     private boolean isOnBoard(int row, int col) {
         return row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
     }
 
-    // ===============================
-    //  OTOCENI SACHOVNICE (LOKALNI I ONLINE HRA)
-    // ===============================
+    // === otoceni desky (flip) ===
 
     private boolean isBoardFlipped() {
         return boardFlipped;
@@ -1486,18 +1659,17 @@ public class GameController {
         return isBoardFlipped() ? (BOARD_SIZE - 1) - visualCol : visualCol;
     }
 
+    // v online hre ma kazdy svou barvu dole celou hru, v lokalni se otaci podle tahu
     private void updateBoardFlipState() {
         if (isOnline) {
-            // V online hre ma kazdy hrac svou barvu dole po celou dobu partie
             boardFlipped = !isLocalPlayerWhite;
         } else {
-            // V lokalni hre se deska otaci podle toho, kdo je prave na tahu
             boardFlipped = !isOnMove;
         }
         updatePlayerBarsOrder();
     }
 
-    // Prohodi horni a dolni listu hracu (kolecko, popisek Bily/Cerny i casomiru) podle natoceni desky
+    // prohodi horni a dolni player bar podle otoceni desky
     private void updatePlayerBarsOrder() {
         if (topPlayerBox == null || bottomPlayerBox == null) return;
 
@@ -1518,7 +1690,6 @@ public class GameController {
             int whiteIdx = children.indexOf(bottomPlayerBox);
             if (blackIdx == -1 || whiteIdx == -1) return;
 
-            // Pri boardFlipped == true ma byt bily nahore (mensi index) a cerny dole (vetsi index)
             boolean shouldSwap = boardFlipped ? (blackIdx < whiteIdx) : (whiteIdx < blackIdx);
             if (shouldSwap) {
                 int firstIdx = Math.min(blackIdx, whiteIdx);
@@ -1540,6 +1711,7 @@ public class GameController {
         }
     }
 
+    // updatuje popisky A-H a 8-1 podle otoceni desky
     private void refreshCoordinateLabels() {
         boolean flipped = isBoardFlipped();
         for (int i = 0; i < BOARD_SIZE; i++) {
@@ -1555,10 +1727,9 @@ public class GameController {
         }
     }
 
-    // ===============================
-    //  VFX MATU
-    // ===============================
+    // === vfx efekt pri matu ===
 
+    // spusti particle efekt kolem matovaneho krale
     private void playCheckmateVfx(boolean matedKingWhite) {
         clearCheckmateVfx();
         if (vfxOverlay == null) return;
@@ -1589,7 +1760,7 @@ public class GameController {
 
         List<javafx.animation.Animation> animations = new ArrayList<>();
 
-        // 1. Jemny cerveny impulz pres efektovou vrstvu
+        // 1. cerveny flash pres desku
         double overlayW = vfxOverlay.getWidth() > 0 ? vfxOverlay.getWidth() : boardContainer.getWidth();
         double overlayH = vfxOverlay.getHeight() > 0 ? vfxOverlay.getHeight() : boardContainer.getHeight();
         Rectangle flash = new Rectangle(overlayW, overlayH, Color.rgb(198, 40, 40, 0.24));
@@ -1605,7 +1776,7 @@ public class GameController {
         flashFadeOut.setToValue(0.0);
         animations.add(new SequentialTransition(flashFadeIn, flashFadeOut));
 
-        // 2. Dva soustredene rozsirujici se kruhy kolem matovaneho krale
+        // 2. dva rozsirujici se kruhy kolem krale
         for (int wave = 0; wave < 2; wave++) {
             Circle ring = new Circle(centerX, centerY, currentTileSize * 0.28);
             ring.setFill(Color.TRANSPARENT);
@@ -1631,7 +1802,7 @@ public class GameController {
             animations.add(new ParallelTransition(expand, fade));
         }
 
-        // 3. Jiskry vyletujici od matovaneho krale do vsech smeru
+        // 3. jiskry od matovaneho krale do vsech smeru
         int sparkCount = 14;
         for (int i = 0; i < sparkCount; i++) {
             double angle = (2.0 * Math.PI * i) / sparkCount + (vfxRandom.nextDouble() - 0.5) * 0.25;
@@ -1665,6 +1836,7 @@ public class GameController {
         checkmateAnimation.play();
     }
 
+    // zastavi animaci matu a vycisti vfx overlay
     private void clearCheckmateVfx() {
         if (checkmateAnimation != null) {
             checkmateAnimation.stop();
@@ -1675,11 +1847,9 @@ public class GameController {
         }
     }
 
-    // ===============================
-    //  VYKRESLOVANI SACHOVNICE
-    // ===============================
+    // === vykreslovani sachovnice ===
 
-    // Prekresli vsech 64 policek na obrazovce
+    // prekresli souradnice a vsech 64 policek
     private void refreshBoard() {
         refreshCoordinateLabels();
         for (int visRow = 0; visRow < BOARD_SIZE; visRow++) {
@@ -1691,6 +1861,7 @@ public class GameController {
         }
     }
 
+    // vykresli jedno policko (pozadi, figurka, end badge, tecka tahu)
     private void updateSquareVisual(StackPane square, int row, int col) {
         square.getChildren().clear();
 
@@ -1702,28 +1873,29 @@ public class GameController {
         boolean isLight = (row + col) % 2 == 0;
         String background = isLight ? theme.getLightSquare() : theme.getDarkSquare();
 
-        // Zvyrazneni posledniho tahu (odkud -> kam)
+        // highlight posledniho tahu
         if (currentSnap != null && ((row == currentSnap.lastStartRow && col == currentSnap.lastStartCol)
                 || (row == currentSnap.lastTargetRow && col == currentSnap.lastTargetCol))) {
             background = isLight ? theme.getLightHighlight() : theme.getDarkHighlight();
         }
 
-        // Zvyrazneni vybrane figurky (jen v aktualni zive pozici)
+        // highlight vybrane figurky
         if (!isViewingHistory() && row == selectedRow && col == selectedCol) {
             background = theme.getLightHighlight();
         }
 
-        // Cerveny ramecek kolem krale, kdyz je v sachu
+        // cerveny border kolem krale v sachu
         Piece piece = displayedBoard[row][col];
         boolean checkedKing = piece instanceof King && piece.isWhite() == displayedTurn
                 && isInCheckOnBoard(displayedBoard, displayedTurn);
         String style = "-fx-background-color: " + background + ";";
         if (checkedKing) {
-            style += " -fx-border-color: #e53935; -fx-border-width: 4;";
+            double borderWidth = Math.max(2, currentTileSize * 0.055);
+            style += " -fx-border-color: #e53935; -fx-border-width: " + borderWidth + ";";
         }
         square.setStyle(style);
 
-        // 1. vrstva: vykresleni obrazku figurky podle zvolene sady v ThemeManageru
+        // 1. vrstva: obrazek figurky podle aktivniho skinu
         javafx.scene.image.Image pieceImg = getPieceImage(piece);
         if (pieceImg != null) {
             ImageView imageView = new ImageView(pieceImg);
@@ -1734,7 +1906,7 @@ public class GameController {
             square.getChildren().add(imageView);
         }
 
-        // 2. vrstva: odznak vysledku partie uplne v pravem hornim rohu nad kralem
+        // 2. vrstva: badge vysledku partie v rohu nad kralem
         if (gameOver && !isViewingHistory() && piece instanceof King) {
             javafx.scene.image.Image endBadge = piece.isWhite() ? whiteKingEndIcon : blackKingEndIcon;
             if (endBadge != null && !endBadge.isError()) {
@@ -1751,22 +1923,20 @@ public class GameController {
             }
         }
 
-        // 3. vrstva: vykresleni tecky povoleneho tahu pres policko/figurku
+        // 3. vrstva: tecka mozneho tahu (klik projde skrz primo na policko)
         if (!isViewingHistory() && legalHighlights[row][col]) {
             ImageView dotView = new ImageView(moveDotImage);
-
-            // Pri brani souperovy figurky je obrazek vetsi (0.90) nez u prazdneho pole (0.5)
-            double scale = captureHighlights[row][col] ? 0.90 : 0.5;
+            double scale = captureHighlights[row][col] ? 0.90 : 0.50;
             dotView.setFitWidth(currentTileSize * scale);
             dotView.setFitHeight(currentTileSize * scale);
             dotView.setPreserveRatio(true);
             dotView.setSmooth(true);
-            dotView.setMouseTransparent(true); // kliknuti projde skrz obrazek tecky primo na policko
+            dotView.setMouseTransparent(true);
             square.getChildren().add(dotView);
         }
     }
 
-    // Nacte obrazek figurky podle aktivniho skinu v ThemeManageru (se zalohou na piece.getImage()) a ulozi do cache
+    // nacte obrazek figurky podle skinu v ThemeManageru a ulozi do cache
     private javafx.scene.image.Image getPieceImage(Piece piece) {
         if (piece == null) return null;
         String pieceName = switch (piece) {
@@ -1795,14 +1965,13 @@ public class GameController {
         return img;
     }
 
-    // Vytvori popisek souradnice (A-H nebo 1-8) pro tmavy okraj desky
+    // vytvori label souradnice (A-H nebo 1-8) pro okraj desky
     private Label createCoordinateLabel(String text, String style) {
         Label label = new Label(text);
         label.setFont(Font.font("SansSerif", FontWeight.BOLD, 13));
         label.setAlignment(Pos.CENTER);
-        label.setPrefSize(BORDER_SIZE, BORDER_SIZE);
+        label.setPrefSize(currentBorderSize, currentBorderSize);
         label.setStyle(style);
-        // Regex [A-H] pozna pismeno sloupce (nastavi sirku), jinak jde o cislo radku (nastavi vysku)
         if (text.matches("[A-H]")) label.setPrefWidth(currentTileSize);
         else label.setPrefHeight(currentTileSize);
         return label;
